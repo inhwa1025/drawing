@@ -1,0 +1,332 @@
+/* 붙박이장 엔진 (2026-11-30 시작, 업자 손스케치 1건 기준)
+ * 스케치: 전체 폭 3420 = 휠라 105 + 칸 1070 × 3 + 휠라 105, 높이 2280 = 상부 몰딩 100 + 몸통 2120 + 걸레받이 60, 깊이 600,
+ *         문 531 × 2155 (1070칸에 문 2짝).
+ * 양식 데이터: #DATA {v:1, kind:'wardrobe', ...} — 주방(kind 없음)과 같은 줄을 쓰고 kind로 구분한다.
+ * 좌표: mm. x = 정면에서 왼쪽 → 오른쪽 (0 = 전체 왼쪽 끝), z = 바닥에서 위로. */
+(function(KD){
+const num=x=>{ const n=parseInt(String(x??'').replace(/[^0-9]/g,''),10); return isNaN(n)?null:n; };
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const WR=KD.WR={};
+
+WR.DEF={H:2300, top:100, base:60, D:600, fill:0};
+WR.DOORS=['문 2짝','문 1짝','문 없음 (오픈)'];
+/* 내부 구성. 칸 몸통 높이 h 기준으로 선반(shelf) · 옷봉(rod) · 서랍(drawer) 위치를 만든다 (z = 몸통 바닥에서) */
+WR.INNER={
+  '긴 옷 (봉 1개)':  h=>[{k:'shelf',z:h-350},{k:'rod',z:h-410}],
+  '2단 옷걸이 (봉 2개)':h=>{ const m=Math.round((h-350)/2); return [{k:'shelf',z:h-350},{k:'rod',z:h-410},{k:'shelf',z:m},{k:'rod',z:m-60}]; },
+  '봉 + 선반':       h=>[{k:'shelf',z:h-350},{k:'rod',z:h-410},{k:'shelf',z:900},{k:'shelf',z:450}],
+  '서랍 + 봉':       h=>[{k:'shelf',z:h-350},{k:'rod',z:h-410},{k:'shelf',z:620},{k:'drawer',z0:0,z1:200},{k:'drawer',z0:205,z1:405},{k:'drawer',z0:410,z1:610}],
+  '선반장':          h=>{ const n=Math.max(3,Math.round(h/360)), out=[]; for(let i=1;i<n;i++) out.push({k:'shelf',z:Math.round(h*i/n)}); return out; },
+  '빈칸 (메모 참고)': ()=>[]
+};
+WR.INNER_LIST=Object.keys(WR.INNER);
+WR.BODY={white:{name:'백색 (속장)',color:'#f1f0eb'},gray:{name:'그레이 (속장)',color:'#b9bcbd'},oak:{name:'오크 (속장)',color:'#cfae84'}};
+WR.BODY_FORM={'백색':'white','그레이':'gray','오크':'oak'};
+
+/* 문짝 공제: 업자 스케치 1건(1070칸 → 531 × 2155)에서 뽑은 값. 다른 업자 기준이 오면 여기만 바꾼다 */
+WR.RULES={confirmed:false, note:'업자 손스케치 1건 (2026-11-30): 1070칸 문 2짝 → 531 × 2155, 몸통 2120',
+  perDoorW:4,   // 문 한 짝 폭 = 칸 ÷ 문 수 − 4  (1070 ÷ 2 − 4 = 531)
+  addH:35,      // 문 높이 = 몸통 높이 + 35  (2120 + 35 = 2155)
+  step:.5};
+const snap=(x,s)=>Math.round(x/s)*s;
+
+WR.fromForm=function(S){
+  const W=[], D=WR.DEF;
+  const H=num(S.H)||D.H, top=num(S.top)??D.top, base=num(S.base)??D.base, dep=num(S.D)||D.D, fl=num(S.fl)||0, fr=num(S.fr)||0;
+  if(!num(S.H)) W.push(`전체 높이가 없어 ${D.H}으로 그렸어요.`);
+  const units=[]; let x=fl;
+  (S.units||[]).filter(u=>num(u.w)).forEach((u,i)=>{ const w=num(u.w), d=WR.DOORS.includes(u.doors)?u.doors:(w>=700?'문 2짝':'문 1짝');
+    const n=d==='문 2짝'?2:d==='문 1짝'?1:0, inner=WR.INNER[u.in]?u.in:'긴 옷 (봉 1개)';
+    if(!WR.INNER[u.in]) W.push(`${i+1}번 칸(${w}) 내부 구성이 없어 '긴 옷'으로 그렸어요.`);
+    units.push({idx:i+1,w,x0:x,x1:x+w,n,doors:d,hinge:u.h==='R'?'R':'L',inner}); x+=w; });
+  const sum=x+fr, Wt=num(S.W)||sum;
+  if(!num(S.W)&&sum) W.push(`전체 폭이 없어 칸 합계 ${sum}으로 그렸어요.`);
+  const job={kind:'wardrobe',meta:{site:S.site||'현장 미입력',company:S.company||'',date:S.date||'',room:S.room||''},
+    W:Wt,H,top,base,D:dep,fl,fr,bodyH:H-top-base,units,sum,warnings:W,src:S,
+    opts:{door:Object.keys(KD.FIN).find(k=>KD.FIN[k].name===(S.fin||{}).door)||'wg', body:WR.BODY_FORM[(S.fin||{}).body]||'white', handle:KD.HANDLES&&KD.HANDLES[(S.fin||{}).handle]||'channel'}};
+  job.issues=WR.issues(S,job);
+  return job;
+};
+
+/* 문짝 크기 */
+WR.doors=function(job){
+  const R=WR.RULES, rows=[];
+  for(const u of job.units){ for(let j=0;j<u.n;j++){
+    const W=snap(u.w/u.n-R.perDoorW,R.step), H=snap(job.bodyH+R.addH,R.step);
+    rows.push({no:`${u.idx}-${j+1}`,unit:u.idx,W,H,hinge:u.n===1?(u.hinge==='R'?'우':'좌'):(j===0?'좌':'우'),slot:u.w,why:`${u.w} ÷ ${u.n} − ${R.perDoorW} / ${job.bodyH} + ${R.addH}`,x0:u.x0+u.w*j/u.n,x1:u.x0+u.w*(j+1)/u.n}); } }
+  return rows;
+};
+
+/* 빠진 정보 (주방 issues.js와 같은 모양: lvl · k · msg · fix · draw) */
+WR.issues=function(S,job){
+  const out=[], add=(lvl,k,msg,fix,draw='')=>out.push({lvl,k,msg,fix,draw}), D=WR.DEF;
+  if(!String(S.site||'').trim()) add('must','site','현장(아파트 · 동호수)이 비어 있어요.','도면 제목이 "현장 미입력"으로 나가요.');
+  if(!String(S.company||'').trim()) add('check','company','업체명이 비어 있어요.','도면 표제란 업체 칸이 비어요.');
+  if(!num(S.W)) add('must','W','전체 폭(벽에서 벽까지)이 비어 있어요.','칸 합계를 전체 폭으로 그렸어요. 실제 벽이 더 넓으면 남는 자리가 안 나와요.','전체 폭 미측정 → 칸 합계 기준');
+  else if(num(S.W)<1000) add('must','W',`전체 폭 ${num(S.W)} — mm로 적어주세요 (예: 342cm → 3420).`,`${num(S.W)}mm로 그렸어요.`);
+  if(!num(S.H)) add('must','H','전체 높이(바닥에서 천장까지)가 비어 있어요. 문 높이가 여기서 정해져요.',`${D.H}으로 그렸어요. 실제와 다르면 문 높이가 달라져요.`,`높이 미측정 → ${D.H} 기준`);
+  else if(num(S.H)<1500) add('must','H',`전체 높이 ${num(S.H)} — mm로 적어주세요 (예: 228cm → 2280).`,`${num(S.H)}mm로 그렸어요.`);
+  if(num(S.top)==null) add('check','top','상부 몰딩(천장 쪽 막음) 높이가 비어 있어요. 없으면 0을 적어주세요.',`${D.top}으로 그렸어요.`);
+  if(num(S.base)==null) add('check','base','걸레받이(바닥 쪽) 높이가 비어 있어요. 없으면 0을 적어주세요.',`${D.base}으로 그렸어요.`);
+  if(!num(S.D)) add('check','D','깊이가 비어 있어요.',`${D.D}으로 그렸어요.`);
+  const us=(S.units||[]);
+  if(!us.some(u=>num(u.w))) add('must','units.0.w','칸이 하나도 없어요. 왼쪽부터 칸 폭을 적어주세요.','장 없이 벽만 그렸어요.');
+  us.forEach((u,i)=>{ const w=num(u.w);
+    if(w&&w<150) add('must',`units.${i}.w`,`${i+1}번 칸 폭 ${w} — mm 맞나요? (예: 107cm → 1070)`,`${w}mm로 그렸어요.`);
+    if(w&&!u.in) add('must',`units.${i}.in`,`${i+1}번 칸(${w}) 내부 구성을 안 골랐어요 (긴 옷 / 2단 / 선반 …).`,`'긴 옷 (봉 1개)'로 그렸어요.`);
+    if(w&&u.doors==='문 1짝'&&w>650) add('check',`units.${i}.doors`,`${i+1}번 칸 ${w}에 문 1짝이면 문 폭이 ${w-4}로 넓어요. 2짝 아닌가요?`,'적은 대로 그렸어요.');
+    if(!w&&(u.in||u.doors)) add('must',`units.${i}.w`,`${i+1}번 칸 폭이 비어 있어요.`,'그 칸은 빠지고 그렸어요.'); });
+  if(job&&num(S.W)&&job.sum&&job.sum!==num(S.W)){ const d=num(S.W)-job.sum;
+    add('must','fl',`폭 합계가 안 맞아요: 휠라 ${job.fl} + 칸 ${job.sum-job.fl-job.fr} + 휠라 ${job.fr} = ${job.sum} / 전체 ${num(S.W)} → ${d>0?d+' 남음':(-d)+' 넘침'}. 남는 만큼 휠라(마감 막음)로 메우나요?`,
+      d>0?'남는 자리를 빈칸으로 그렸어요.':'벽을 넘어가게 그렸어요.'); }
+  const f=S.fin||{};
+  if(!f.door) add('must','fin.door','문 색을 안 골랐어요.',`${KD.FIN.wg.name}으로 그렸어요.`,`문 색 미정 → ${KD.FIN.wg.name}로 표시`);
+  else if(!Object.values(KD.FIN).some(x=>x.name===f.door)) add('check','fin.etc',`문 색 '${f.door}'은 도면 색 목록에 없어요.`,'백색 유광으로 그렸어요.');
+  if(!f.body) add('check','fin.body','속장(몸통 안쪽) 색을 안 골랐어요.','백색으로 그렸어요.');
+  const memo=[S.memo,...us.map(u=>u.memo)].filter(Boolean).join(' ');
+  if(/서랍|선반|봉|옷걸이|2단/.test(memo)&&us.every(u=>!u.in||u.in==='빈칸 (메모 참고)')) add('must','units.0.in','메모에 내부 구성(서랍 · 선반 · 봉)이 적혀 있어요. 메모는 도면에 안 들어가니 칸마다 내부 구성을 골라주세요.','메모는 무시하고 그렸어요.');
+  return out;
+};
+
+/* ---------- 2D 도면 ---------- */
+const INK='#1b2427', DIM='#1d5c74';
+const css=`<style>.wt{font:500 46px 'IBM Plex Sans KR',sans-serif;fill:#1b2427}.wts{font:500 44px 'IBM Plex Sans KR',sans-serif;fill:#5a676c}.wtn{font:500 52px 'IBM Plex Mono',monospace;fill:${DIM}}.wttl{font:700 80px 'IBM Plex Sans KR',sans-serif;fill:#1b2427}.wttl2{font:500 40px 'IBM Plex Sans KR',sans-serif;fill:#6a7478}</style>`;
+const dimH=(xs,y,ext)=>{ let s=`<line x1="${xs[0]}" y1="${y}" x2="${xs[xs.length-1]}" y2="${y}" stroke="${DIM}" stroke-width="3"/>`;
+  xs.forEach(x=>{ s+=`<line x1="${x}" y1="${ext}" x2="${x}" y2="${y+(y>ext?20:-20)}" stroke="${DIM}" stroke-width="2"/><line x1="${x-14}" y1="${y+14}" x2="${x+14}" y2="${y-14}" stroke="${DIM}" stroke-width="4"/>`; });
+  for(let i=1;i<xs.length;i++){ const w=xs[i]-xs[i-1]; if(w>0) s+=`<text class="wtn" x="${(xs[i]+xs[i-1])/2}" y="${y-14}" text-anchor="middle"${w<160?` style="font-size:30px"`:''}>${Math.round(w)}</text>`; } return s; };
+const dimV=(zs,x,ext,Y)=>{ let s=`<line x1="${x}" y1="${Y(zs[0])}" x2="${x}" y2="${Y(zs[zs.length-1])}" stroke="${DIM}" stroke-width="3"/>`;
+  zs.forEach(z=>{ s+=`<line x1="${ext}" y1="${Y(z)}" x2="${x+20}" y2="${Y(z)}" stroke="${DIM}" stroke-width="2"/><line x1="${x-14}" y1="${Y(z)+14}" x2="${x+14}" y2="${Y(z)-14}" stroke="${DIM}" stroke-width="4"/>`; });
+  for(let i=1;i<zs.length;i++){ const h=zs[i]-zs[i-1]; if(h>0){ const m=(Y(zs[i])+Y(zs[i-1]))/2; s+=`<text class="wtn" x="${x+18}" y="${m}" transform="rotate(-90 ${x+18} ${m})" text-anchor="middle"${h<120?` style="font-size:28px"`:''}>${h}</text>`; } } return s; };
+function footer(job,st,x,y,w){
+  const cells=[['현장',job.meta.site],['방',job.meta.room||'-'],['업체',job.meta.company||'-'],['문 색',KD.FIN[st.door].name],['속장',WR.BODY[st.body].name.replace(' (속장)','')],['작성일',job.meta.date||'-']];
+  const cw=w/cells.length; let o=`<rect x="${x}" y="${y}" width="${w}" height="140" fill="#fff" stroke="${INK}" stroke-width="4"/>`;
+  cells.forEach(([k,v],i)=>{ const cx=x+i*cw; if(i) o+=`<line x1="${cx}" y1="${y}" x2="${cx}" y2="${y+140}" stroke="${INK}" stroke-width="2"/>`;
+    o+=`<text class="wts" x="${cx+20}" y="${y+48}">${esc(k)}</text><text class="wt" x="${cx+20}" y="${y+108}">${esc(String(v).slice(0,12))}</text>`; });
+  return o;
+}
+function notes(job,st,x,w){
+  const items=st.notes===false?[]:(job.issues||[]).filter(i=>i.draw).map(i=>i.draw); if(!items.length) return {h:0,svg:()=>''};
+  const per=Math.max(10,Math.floor((w-80)/52)), lines=[]; let cur='';
+  for(const it of items){ const a=(cur?' · ':'')+it; if(cur&&(cur+a).length>per){ lines.push(cur); cur=it; } else cur+=a; } if(cur) lines.push(cur);
+  const h=120+lines.length*70;
+  return {h:h+40,svg:y=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff6e6" stroke="#c98a2b" stroke-width="4"/><text class="wt" x="${x+26}" y="${y+66}" style="fill:#8a5a12;font-weight:700">참고 · 현장 확인 전이라 아래 기준으로 그렸어요</text>`
+    +lines.map((l,i)=>`<text class="wts" x="${x+26}" y="${y+134+i*70}" style="fill:#5c4a2e;font-size:44px">${esc(l)}</text>`).join('')};
+}
+const lum=hex=>{ const n=parseInt(hex.slice(1),16); return ((n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11); };
+
+/* view: 'front' 문 닫힘 · 'inside' 문 연 내부 */
+WR.elev=function(job,st,view){
+  const H=job.H, Y=z=>H-z, z0=job.base, z1=job.base+job.bodyH, door=KD.FIN[st.door], body=WR.BODY[st.body];
+  const dk=lum(door.color)<110, seam=dk?'#0d0f10':'#5f686c'; let s='';
+  s+=`<rect x="-300" y="-200" width="${job.W+600}" height="${H+200}" fill="#eceae4"/>`; // 벽
+  s+=`<line x1="-300" y1="0" x2="${job.W+300}" y2="0" stroke="${INK}" stroke-width="5"/><line x1="-300" y1="${H}" x2="${job.W+300}" y2="${H}" stroke="${INK}" stroke-width="6"/>`;
+  s+=`<text class="wts" x="-280" y="-20">천장</text><text class="wts" x="-280" y="${H+50}">바닥</text>`;
+  // 몰딩 · 걸레받이 · 휠라 (문 색)
+  if(job.top) s+=`<rect x="0" y="0" width="${job.W}" height="${job.top}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
+  if(job.base) s+=`<rect x="0" y="${Y(job.base)}" width="${job.W}" height="${job.base}" fill="${dk?'#2a2d2f':'#d4d6d4'}" stroke="${INK}" stroke-width="3"/>`;
+  if(job.fl) s+=`<rect x="0" y="${Y(z1)}" width="${job.fl}" height="${job.bodyH}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
+  if(job.fr) s+=`<rect x="${job.W-job.fr}" y="${Y(z1)}" width="${job.fr}" height="${job.bodyH}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
+  const gapEnd=job.sum<job.W?[job.sum-job.fr,job.W-job.fr]:null;
+  if(gapEnd&&gapEnd[1]>gapEnd[0]) s+=`<rect x="${gapEnd[0]}" y="${Y(z1)}" width="${gapEnd[1]-gapEnd[0]}" height="${job.bodyH}" fill="#fbe9d0" stroke="#c98a2b" stroke-dasharray="20 12" stroke-width="3"/>`;
+  const drs=WR.doors(job);
+  for(const u of job.units){
+    s+=`<rect x="${u.x0}" y="${Y(z1)}" width="${u.w}" height="${job.bodyH}" fill="${body.color}" stroke="${INK}" stroke-width="4"/>`;
+    if(view==='inside'||!u.n){ // 내부
+      for(const p of WR.INNER[u.inner](job.bodyH)){
+        if(p.k==='shelf') s+=`<rect x="${u.x0+18}" y="${Y(z0+p.z)-9}" width="${u.w-36}" height="18" fill="${body.color}" stroke="${INK}" stroke-width="3"/>`;
+        if(p.k==='rod'){ s+=`<line x1="${u.x0+40}" y1="${Y(z0+p.z)}" x2="${u.x1-40}" y2="${Y(z0+p.z)}" stroke="#7d8488" stroke-width="10" stroke-linecap="round"/>`;
+          // 옷걸이 실루엣
+          const hang=Math.min(900,p.z-(WR.INNER[u.inner](job.bodyH).filter(q=>q.k!=='rod'&&(q.z??q.z1)<p.z).reduce((a,q)=>Math.max(a,q.z??q.z1),0))-80);
+          for(let x=u.x0+90;x<u.x1-60;x+=110) s+=`<path d="M${x} ${Y(z0+p.z)} l-40 60 v${Math.max(100,hang-60)} h80 v-${Math.max(100,hang-60)} z" fill="none" stroke="#b5bbbe" stroke-width="2"/>`; }
+        if(p.k==='drawer'){ s+=`<rect x="${u.x0+22}" y="${Y(z0+p.z1)}" width="${u.w-44}" height="${p.z1-p.z0}" fill="${door.color}" stroke="${INK}" stroke-width="3"/><line x1="${u.x0+u.w/2-80}" y1="${Y(z0+p.z1)+30}" x2="${u.x0+u.w/2+80}" y2="${Y(z0+p.z1)+30}" stroke="${seam}" stroke-width="6"/>`; }
+      }
+      s+=`<text class="wts" x="${(u.x0+u.x1)/2}" y="${Y(z1)+90}" text-anchor="middle">${esc(u.inner)}</text>`;
+    }
+    if(view==='front'&&u.n){ for(const d of drs.filter(d=>d.unit===u.idx)){
+      const a=d.x0+2, b=d.x1-2; s+=`<rect x="${a}" y="${Y(z1)-17}" width="${b-a}" height="${job.bodyH+35-4}" fill="${door.color}" stroke="${seam}" stroke-width="4"/>`;
+      // 손잡이: 문 가운데 높이, 여는 쪽 끝
+      const hx=d.hinge==='좌'?b-50:a+50, hz=Y(z0+1050);
+      if(st.handle==='bar') s+=`<line x1="${hx}" y1="${hz-180}" x2="${hx}" y2="${hz+180}" stroke="${dk?'#c9cdcf':'#4a5256'}" stroke-width="16" stroke-linecap="round"/>`;
+      else if(st.handle!=='none') s+=`<line x1="${d.hinge==='좌'?b-6:a+6}" y1="${hz-260}" x2="${d.hinge==='좌'?b-6:a+6}" y2="${hz+260}" stroke="${dk?'#0d0f10':'#8a9296'}" stroke-width="12"/>`;
+      // 여는 방향 점선
+      const tip=d.hinge==='좌'?a:b, ex=d.hinge==='좌'?b:a; s+=`<path d="M${ex} ${Y(z1)+20}L${tip} ${(Y(z1)+Y(z0))/2}L${ex} ${Y(z0)-20}" fill="none" stroke="${dk?'#6c7376':'#9aa2a5'}" stroke-width="3" stroke-dasharray="16 12"/>`;
+      s+=`<rect x="${(a+b)/2-160}" y="${Y(z0+700)-56}" width="320" height="84" fill="#fff" fill-opacity=".85"/><text class="wtn" x="${(a+b)/2}" y="${Y(z0+700)+6}" text-anchor="middle" style="font-size:46px">${KD.fmtmm?KD.fmtmm(d.W):d.W}×${KD.fmtmm?KD.fmtmm(d.H):d.H}</text>`; } }
+  }
+  // 치수
+  const xs=[0]; if(job.fl) xs.push(job.fl); for(const u of job.units) xs.push(u.x1); if(job.fr) xs.push(job.sum); if(job.sum!==job.W) xs.push(job.W);
+  s+=dimH(xs,H+180,H+20)+dimH([0,job.W],H+360,H+180);
+  const zs=[0]; if(job.base) zs.push(job.base); zs.push(z1); if(job.top) zs.push(H); s+=dimV(zs,job.W+160,job.W+20,Y)+dimV([0,H],job.W+330,job.W+160,Y);
+  const x0=-450, y0=-520, W=job.W+1000, nb=notes(job,st,x0+40,W-80), HH=H+1100+nb.h;
+  const head=`<text class="wttl" x="${x0+40}" y="${y0+120}">${view==='front'?'정면도':'내부도'}</text><text class="wttl2" x="${x0+(view==='front'?460:460)}" y="${y0+120}">${view==='front'?'문 닫은 모습 · 숫자 = 실제 문 크기 (폭 × 높이) · 점선 꼭짓점 = 경첩 쪽':'문을 뗀 모습 · 선반 · 옷봉 · 서랍 구성'}</text>`;
+  return `<svg viewBox="${x0} ${y0} ${W} ${HH}" xmlns="http://www.w3.org/2000/svg"><rect x="${x0}" y="${y0}" width="${W}" height="${HH}" fill="#fbfaf6"/>${css}${head}${s}${nb.svg(y0+HH-190-nb.h)}${footer(job,st,x0+40,y0+HH-190,W-80)}</svg>`;
+};
+
+/* 평면도: 위에서 본 모습 · 문 여는 반경 */
+WR.plan=function(job,st){
+  const D=job.D, door=KD.FIN[st.door]; let s='';
+  s+=`<rect x="-200" y="-150" width="${job.W+400}" height="150" fill="url(#h)" stroke="${INK}" stroke-width="4"/>`;
+  s+=`<rect x="-200" y="-150" width="200" height="${D+900}" fill="url(#h)" stroke="${INK}" stroke-width="4"/><rect x="${job.W}" y="-150" width="200" height="${D+900}" fill="url(#h)" stroke="${INK}" stroke-width="4"/>`;
+  s+=`<rect x="0" y="0" width="${job.W}" height="${D}" fill="${WR.BODY[st.body].color}" stroke="${INK}" stroke-width="4"/>`;
+  for(const u of job.units) s+=`<line x1="${u.x1}" y1="0" x2="${u.x1}" y2="${D}" stroke="${INK}" stroke-width="3"/>`;
+  if(job.fl) s+=`<rect x="0" y="0" width="${job.fl}" height="${D}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
+  if(job.fr) s+=`<rect x="${job.W-job.fr}" y="0" width="${job.fr}" height="${D}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
+  for(const d of WR.doors(job)){ const L=d.hinge==='좌', hx=L?d.x0:d.x1, r=d.x1-d.x0;
+    s+=`<rect x="${d.x0+2}" y="${D}" width="${r-4}" height="20" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
+    s+=`<path d="M${hx} ${D+20} L${hx} ${D+20+r} A${r} ${r} 0 0 ${L?0:1} ${L?hx+r:hx-r} ${D+20}" fill="none" stroke="#9aa2a5" stroke-width="3" stroke-dasharray="14 10"/>`; }
+  for(const u of job.units) s+=`<text class="wts" x="${(u.x0+u.x1)/2}" y="${D/2+14}" text-anchor="middle">${u.idx}번 · ${esc(u.inner.replace(/ \(.*\)/,''))}</text>`;
+  const xs=[0]; if(job.fl) xs.push(job.fl); for(const u of job.units) xs.push(u.x1); if(job.fr) xs.push(job.sum); if(job.sum!==job.W) xs.push(job.W);
+  s+=dimH(xs,-260,-150)+dimH([0,job.W],-420,-260);
+  const Y=z=>z; s+=dimV([0,D],-330,-200,z=>z);
+  const maxR=Math.max(0,...WR.doors(job).map(d=>d.x1-d.x0));
+  const x0=-650, y0=-760, W=job.W+1300, nb=notes(job,st,x0+40,W-80), HH=D+maxR+1300+nb.h;
+  const head=`<text class="wttl" x="${x0+40}" y="${y0+120}">평면도</text><text class="wttl2" x="${x0+460}" y="${y0+120}">위에서 본 모습 · 깊이 ${D} · 점선 = 문 여는 자리</text>`;
+  return `<svg viewBox="${x0} ${y0} ${W} ${HH}" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="h" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="40" stroke="#9aa2a5" stroke-width="6"/></pattern></defs><rect x="${x0}" y="${y0}" width="${W}" height="${HH}" fill="#fbfaf6"/>${css}${head}${s}${nb.svg(y0+HH-190-nb.h)}${footer(job,st,x0+40,y0+HH-190,W-80)}</svg>`;
+};
+
+/* ---------- 3D (three r128) ---------- */
+WR.view3d=function(el){
+  const T=window.THREE; if(!T) return null;
+  const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); r.outputEncoding=T.sRGBEncoding; r.shadowMap.enabled=true;
+  el.appendChild(r.domElement);
+  const scene=new T.Scene(); scene.background=new T.Color(0xdfe4e5);
+  const cam=new T.PerspectiveCamera(40,1,10,40000), ctl=new T.OrbitControls(cam,r.domElement); ctl.enableDamping=true;
+  scene.add(new T.HemisphereLight(0xffffff,0xb8b2a8,.75)); const sun=new T.DirectionalLight(0xffffff,.55); sun.position.set(1500,3500,4000); sun.castShadow=true; scene.add(sun);
+  let grp=null, doors=[], open=false, job=null;
+  const col=h=>new T.Color(h).convertSRGBToLinear();
+  const mat=(h,o={})=>new T.MeshStandardMaterial({color:col(h),roughness:o.r??.7,metalness:o.m??0});
+  const box=(w,h,d,m,x,y,z,g)=>{ const b=new T.Mesh(new T.BoxGeometry(w,h,d),m); b.position.set(x,y,z); b.castShadow=b.receiveShadow=true; (g||grp).add(b);
+    const e=new T.LineSegments(new T.EdgesGeometry(b.geometry),new T.LineBasicMaterial({color:0x5b6366,transparent:true,opacity:.35})); b.add(e); return b; };
+  function build(j,st){ job=j; if(grp) scene.remove(grp); grp=new T.Group(); scene.add(grp); doors=[];
+    const F=KD.FIN[st.door], dm=mat(F.color,{r:F.rough??.5}), bm=mat(WR.BODY[st.body].color), wall=mat('#ecebe6',{r:.95}), floor=mat('#d9c9ad',{r:.85});
+    const W=j.W, H=j.H, D=j.D, z0=j.base, bh=j.bodyH, cx=W/2;
+    box(W+1600,10,D+2600,floor,cx,-5,(D+2600)/2-200);
+    box(W+1600,H,20,wall,cx,H/2,-10); box(20,H,D+300,wall,-10,H/2,(D+300)/2); box(20,H,D+300,wall,W+10,H/2,(D+300)/2);
+    if(j.top) box(W,j.top,D,dm,cx,H-j.top/2,D/2+10);
+    if(j.base) box(W,j.base,D-40,mat(lum(F.color)<110?'#2a2d2f':'#cfd1cf'),cx,j.base/2,(D-40)/2);
+    if(j.fl) box(j.fl,bh,D,dm,j.fl/2,z0+bh/2,D/2+10); if(j.fr) box(j.fr,bh,D,dm,W-j.fr/2,z0+bh/2,D/2+10);
+    const T18=18, inner=D-20;
+    for(const u of j.units){ const ux=(u.x0+u.x1)/2;
+      box(u.w,bh,T18,bm,ux,z0+bh/2,T18/2); box(T18,bh,inner,bm,u.x0+T18/2,z0+bh/2,inner/2); box(T18,bh,inner,bm,u.x1-T18/2,z0+bh/2,inner/2);
+      box(u.w,T18,inner,bm,ux,z0+T18/2,inner/2); box(u.w,T18,inner,bm,ux,z0+bh-T18/2,inner/2);
+      for(const p of WR.INNER[u.inner](bh)){
+        if(p.k==='shelf') box(u.w-2*T18,T18,inner-20,bm,ux,z0+p.z,inner/2);
+        if(p.k==='rod'){ const c=new T.Mesh(new T.CylinderGeometry(12,12,u.w-2*T18,16),mat('#b9bec1',{r:.3,m:.8})); c.rotation.z=Math.PI/2; c.position.set(ux,z0+p.z,inner/2); grp.add(c); }
+        if(p.k==='drawer') box(u.w-44,p.z1-p.z0-6,20,dm,ux,z0+(p.z0+p.z1)/2,inner-10); }
+    }
+    for(const d of WR.doors(j)){ const w=d.x1-d.x0-4, L=d.hinge==='좌', piv=new T.Group(); piv.position.set(L?d.x0+2:d.x1-2,0,D+10); grp.add(piv);
+      const b=box(w,bh+31,20,dm,(L?1:-1)*w/2,z0+bh/2,0,piv);
+      if(st.handle!=='none'){ const hb=new T.Mesh(new T.BoxGeometry(st.handle==='bar'?16:10,st.handle==='bar'?360:520,st.handle==='bar'?30:12),mat(st.handle==='bar'?'#9ea4a7':'#3b4043',{r:.35,m:st.handle==='bar'?.7:0})); hb.position.set((L?1:-1)*(w-30),z0+1050-bh/2,st.handle==='bar'?28:12); b.add(hb); }
+      piv.userData.L=L; doors.push(piv); }
+    setOpen(open); fit();
+  }
+  function setOpen(v){ open=v; for(const p of doors) p.rotation.y=v?(p.userData.L?-1:1)*Math.PI*.58:0; }
+  function fit(){ if(!job) return; const W=job.W, H=job.H; ctl.target.set(W/2,H*.48,job.D/2); const asp=cam.aspect||1.4, dist=Math.max(W/asp,H)*1.25+2600;
+    cam.position.set(W/2+W*.28,H*.62,job.D+dist); ctl.update(); }
+  function size(){ const w=el.clientWidth||800, h=el.clientHeight||500; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }
+  new ResizeObserver(()=>{ size(); }).observe(el); size();
+  (function loop(){ requestAnimationFrame(loop); ctl.update(); r.render(scene,cam); })();
+  return {build, setOpen, isOpen:()=>open, resetView:fit,
+    capture(w,h){ const pw=el.clientWidth, ph=el.clientHeight; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); r.render(scene,cam);
+      const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(r.domElement,0,0,w,h); r.setSize(pw,ph,false); cam.aspect=pw/ph; cam.updateProjectionMatrix(); return c; }};
+};
+})(window.KD = window.KD || {});
+/* 예시: 업자 손스케치 (2026-11-30) 그대로 */
+(function(KD){ KD.WR.EXAMPLE={v:1,kind:'wardrobe',company:'예시 업체',person:'',phone:'',site:'예시 (손스케치)',room:'안방',date:'2026-11-30',
+  W:'3420',H:'2280',top:'100',base:'60',D:'600',fl:'105',fr:'105',
+  units:[{w:'1070',doors:'문 2짝',in:'봉 + 선반'},{w:'1070',doors:'문 2짝',in:'2단 옷걸이 (봉 2개)'},{w:'1070',doors:'문 2짝',in:'긴 옷 (봉 1개)'}],
+  fin:{door:'백색 유광',body:'백색',handle:'J자 · 찬넬'},memo:''}; })(window.KD);
+
+/* 문짝 오더 · 고객용 묶음 (2026-11-30, 주방과 같은 흐름)
+ * 고친 문 크기: S.units[i].dw[j] = {W,H} (j = 왼쪽부터 문 순서). 3D · 도면은 칸 크기 그대로.
+ * WR.api는 KD.orderUI(doors.js)에 넘기는 계산 묶음. 업체 확인(KD.orderConfirm · orderSig)은 주방과 같은 것을 쓴다 */
+(function(KD){
+const WR=KD.WR, num=x=>{ const n=parseInt(String(x??'').replace(/[^0-9]/g,''),10); return isNaN(n)?null:n; };
+const snap=(x,s)=>Math.round(x/s)*s, fm=x=>{ const v=Math.round(x*10)/10; return Number.isInteger(v)?String(v):v.toFixed(1); };
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+WR.order=function(job,st,opt={}){
+  const R=WR.RULES, rows=[], warnings=[], fin=(KD.FIN[(st&&st.door)||job.opts.door]||KD.FIN.wg).name;
+  const us=((job.src&&job.src.units)||[]).filter(u=>num(u.w));
+  for(const u of job.units){ const src=us[u.idx-1]||null;
+    for(let j=0;j<u.n;j++){
+      const aW=snap(u.w/u.n-R.perDoorW,R.step), aH=snap(job.bodyH+R.addH,R.step);
+      const ov=!opt.raw&&src&&Array.isArray(src.dw)&&src.dw[j], oW=ov&&parseFloat(ov.W), oH=ov&&parseFloat(ov.H);
+      const d={no:`${u.idx}-${j+1}`,i:j,unit:u.idx,kind:'문',where:`${u.idx}번 칸`,ow:u.w,W:oW>0?oW:aW,H:oH>0?oH:aH,auto:{W:aW,H:aH},src,
+        hinge:u.n===1?(u.hinge==='R'?'우':'좌'):(j===0?'좌':'우'),x0:u.x0+u.w*j/u.n,x1:u.x0+u.w*(j+1)/u.n,finish:fin};
+      d.edited=d.W!==aW||d.H!==aH; rows.push(d); } }
+  for(const d of rows) if(d.W>600) warnings.push(`${d.no} 문 폭 ${fm(d.W)} — 600 넘음 (처짐 · 3짝 검토)`);
+  const edited=rows.filter(d=>d.edited);
+  if(edited.length) warnings.unshift(`고친 문 ${edited.length}개 (${edited.map(d=>d.no).join(', ')}): 3D · 도면은 처음 적은 칸 크기 그대로, 문짝만 고친 크기로 짜요`);
+  if(!R.confirmed) warnings.push('문 높이 공제(몸통 + 35)는 업자 스케치 1건 기준이에요. 확인 필요');
+  const g={}; for(const x of rows){ const k=[x.W,x.H].join('|'); (g[k]=g[k]||{finish:fin,kind:'문',W:x.W,H:x.H,qty:0,nos:[]}); g[k].qty++; g[k].nos.push(x.no); }
+  const groups=Object.values(g).sort((a,b)=>b.H-a.H||b.W-a.W);
+  return {rows,groups,warnings,edited,rules:R,walls:[{title:'붙박이장',rows}],totals:{문:rows.length,서랍:0,플랩:0,인출:0}};
+};
+WR.setDoorEdit=function(S,d,ax,val){ const m=d.src; if(!m) return false; const v=parseFloat(val);
+  const dw=Array.isArray(m.dw)?m.dw.slice():[]; while(dw.length<=d.i) dw.push(null);
+  const cur={...(dw[d.i]||{})}; if(v>0&&Math.abs(v-d.auto[ax])>.01) cur[ax]=String(v); else delete cur[ax];
+  dw[d.i]=(cur.W||cur.H)?cur:null; while(dw.length&&!dw[dw.length-1]) dw.pop(); if(dw.length) m.dw=dw; else delete m.dw; return true; };
+WR.clearDoorEdits=function(S){ for(const u of (S&&S.units)||[]) delete u.dw; };
+
+/* 한 장짜리 문짝 오더 (A4 세로, 주방 오더서와 같은 모양) */
+WR.orderPage=function(job,st,o,sign={},opt={}){
+  const PW=2100, PH=2970, M=80, F="font-family:'Malgun Gothic','Apple SD Gothic Neo','IBM Plex Sans KR',sans-serif", INK='#1b2427', MUT='#5a676c', RED='#b3261e', BLUE='#1d5c74', EDIT='#c2410c';
+  const t=(x,y,s,o2={})=>`<text x="${x}" y="${y}" style="${F};font-size:${o2.size||26}px;font-weight:${o2.w||400};fill:${o2.c||INK}" ${o2.a?`text-anchor="${o2.a}"`:''}>${esc(s)}</text>`;
+  const door=KD.FIN[(st&&st.door)||job.opts.door]||KD.FIN.wg, body=WR.BODY[(st&&st.body)||job.opts.body]||WR.BODY.white;
+  let s=t(M,M+56,opt.title||'문짝 오더 · 붙박이장',{size:54,w:700})+t(PW-M,M+30,`${job.meta.site}${job.meta.room?' · '+job.meta.room:''} · ${job.meta.company||'-'}`,{size:28,a:'end',w:600})
+    +t(PW-M,M+68,`문 ${door.name} · 속장 ${body.name.replace(' (속장)','')} · 손잡이 ${KD.HANDLE_NAME[(st&&st.handle)||'channel']||''}`,{size:24,a:'end',c:MUT})
+    +`<line x1="${M}" y1="${M+92}" x2="${PW-M}" y2="${M+92}" stroke="${INK}" stroke-width="3"/>`;
+  // 위: 정면 (칸 크기 + 문 번호)
+  const boxW=PW-2*M-200, boxH=1150, sc=Math.min(boxW/job.W,boxH/job.H), ox=M+100+(boxW-job.W*sc)/2, oy=M+200;
+  const X=x=>ox+x*sc, Y=z=>oy+(job.H-z)*sc, z0=job.base, z1=job.H-job.top;
+  s+=`<rect x="${X(0)}" y="${Y(job.H)}" width="${job.W*sc}" height="${job.H*sc}" fill="#f7f6f2" stroke="#aeb6b9" stroke-width="1.5"/>`;
+  if(job.top) s+=`<rect x="${X(0)}" y="${Y(job.H)}" width="${job.W*sc}" height="${job.top*sc}" fill="#eceae4" stroke="#aeb6b9"/>`;
+  if(job.base) s+=`<rect x="${X(0)}" y="${Y(job.base)}" width="${job.W*sc}" height="${job.base*sc}" fill="#e2e4e2" stroke="#aeb6b9"/>`;
+  for(const d of o.rows){ const x0=X(d.x0)+2, x1=X(d.x1)-2, y0=Y(z1)+2, y1=Y(z0)-2, w=x1-x0, h=y1-y0;
+    s+=`<g data-no="${d.no}" style="cursor:pointer"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${d.edited?'#fde7d6':'#f4f4f1'}" stroke="${d.edited?EDIT:INK}" stroke-width="2"/>`;
+    const hx=d.hinge==='우'?x1:x0, tx=d.hinge==='우'?x0:x1; s+=`<path d="M${tx} ${y0+4}L${hx} ${y0+h/2}L${tx} ${y1-4}" fill="none" stroke="#9aa3a7" stroke-width="1.2" stroke-dasharray="5 4"/>`;
+    s+=t(x0+w/2,y0+h/2+12,d.no,{size:Math.max(18,Math.min(34,w/3)),w:700,a:'middle',c:d.edited?EDIT:INK})+'</g>'; }
+  const xs=[0,...(job.fl?[job.fl]:[]),...job.units.map(u=>u.x1),...(job.fr?[job.W]:[])].filter((v,i,a)=>a.indexOf(v)===i), cy=Y(job.H)-24;
+  s+=`<line x1="${X(xs[0])}" y1="${cy}" x2="${X(xs[xs.length-1])}" y2="${cy}" stroke="${BLUE}" stroke-width="1.5"/>`;
+  xs.forEach(x=>s+=`<line x1="${X(x)}" y1="${cy-8}" x2="${X(x)}" y2="${cy+8}" stroke="${BLUE}" stroke-width="2"/>`);
+  for(let i=1;i<xs.length;i++){ const w=xs[i]-xs[i-1]; s+=t((X(xs[i])+X(xs[i-1]))/2,cy-10,String(w),{size:w*sc<60?17:22,a:'middle',c:BLUE}); }
+  s+=t(X(job.W/2),cy-48,`전체 ${job.W}`,{size:24,w:600,a:'middle',c:BLUE});
+  const vx=X(0)-30; [[0,job.base,job.base],[z0,z1,job.bodyH],[z1,job.H,job.top]].forEach(([a,b,v])=>{ if(v>0) s+=t(vx,(Y(a)+Y(b))/2+8,String(v),{size:20,a:'end',c:BLUE}); });
+  s+=t(M,oy+boxH+60,`몸통 ${job.bodyH} · 깊이 ${job.D} · 회색 = 몰딩 · 걸레받이`,{size:22,c:MUT});
+  s+=`<line x1="${M}" y1="${oy+boxH+90}" x2="${PW-M}" y2="${oy+boxH+90}" stroke="#c9d0d2" stroke-width="2" stroke-dasharray="10 8"/>`;
+  // 아래: 번호별 크기 + 제작 합계
+  const y=oy+boxH+150; s+=t(M,y,'번호별 문 크기 (가로 × 세로)',{size:30,w:700});
+  let yy=y+44; for(const d of o.rows){ s+=`<g data-no="${d.no}" style="cursor:pointer"><rect x="${M-6}" y="${yy-30}" width="880" height="36" fill="transparent"/>`
+    +t(M,yy,d.no,{size:24,w:700,c:d.edited?EDIT:INK})+t(M+110,yy,`${fm(d.W)} × ${fm(d.H)}`,{size:26,w:700,c:d.edited?EDIT:INK})
+    +t(M+360,yy,d.edited?`고침 · 처음 ${fm(d.auto.W)}×${fm(d.auto.H)}`:`${d.where} · 경첩 ${d.hinge}`,{size:21,c:d.edited?EDIT:MUT})+'</g>'; yy+=36; }
+  const sx=M+1000; let sy=y; s+=t(sx,sy,'제작 합계',{size:30,w:700}); sy+=48;
+  for(const g of o.groups){ s+=t(sx,sy,`${fm(g.W)} × ${fm(g.H)}`,{size:30,w:700})+t(sx+320,sy,`− ${g.qty}`,{size:30,w:700,c:BLUE})+t(sx+420,sy,`문 · ${g.finish}`,{size:21,c:MUT}); sy+=44; }
+  sy+=16; for(const w of o.warnings.slice(0,5)){ s+=t(sx,sy,'• '+w.slice(0,44),{size:20,c:/고친/.test(w)?EDIT:RED}); sy+=30; }
+  const c=KD.orderConfirm?KD.orderConfirm(job,opt.live||o):{ok:false};
+  s+=`<line x1="${M}" y1="${PH-130}" x2="${PW-M}" y2="${PH-130}" stroke="#c9d0d2" stroke-width="2"/>`
+    +t(M,PH-85,`확인자: ${sign.name||'________________'}     확인일: ${sign.date||'____________'}`,{size:30,w:600})
+    +(c.ok?t(PW-M,PH-85,`업체 확인 ✓ ${c.by} · ${c.at} (확인 번호 ${c.sig})`,{size:26,w:700,c:'#2e7a4b',a:'end'}):t(PW-M,PH-85,c.by?'업체 확인 뒤 크기가 바뀜 · 다시 확인 필요':'업체 확인 전',{size:26,w:700,c:RED,a:'end'}))
+    +t(M,PH-45,`문 폭 = 칸 ÷ 문 수 − ${WR.RULES.perDoorW} · 문 높이 = 몸통 + ${WR.RULES.addH} · 칸 크기와 실제 문 크기는 달라요`,{size:21,c:MUT})+t(PW-M,PH-45,`엔진 v${KD.VERSION}`,{size:21,c:MUT,a:'end'});
+  return `<svg viewBox="0 0 ${PW} ${PH}" xmlns="http://www.w3.org/2000/svg"><rect width="${PW}" height="${PH}" fill="#fff"/>${s}</svg>`;
+};
+WR.api={order:WR.order, pages:(job,st,o,sign,opt)=>[WR.orderPage(job,st,o,sign,opt)], set:WR.setDoorEdit, clear:S=>WR.clearDoorEdits(S)};
+
+/* 고객용 묶음: 표지(3D) · 정면 · 내부 · 평면 · 문짝 오더 (KD.svgToCanvas · fileBase는 pack.js) */
+function cover(job,st,v3,W){ const k=W/2400, c=document.createElement('canvas'); c.width=W; c.height=Math.round(1900*k); const g=c.getContext('2d'), F="'IBM Plex Sans KR','Malgun Gothic',sans-serif";
+  g.fillStyle='#fbfaf6'; g.fillRect(0,0,W,c.height); if(v3) g.drawImage(v3.capture(W,Math.round(1440*k)),0,230*k); g.scale(k,k); if(!v3){ g.fillStyle='#e4e6e6'; g.fillRect(0,230,2400,1440); }
+  g.fillStyle='#1b2427'; g.font=`700 84px ${F}`; g.fillText(`${job.meta.site} 붙박이장 시안`,90,125);
+  g.fillStyle='#5a676c'; g.font=`500 44px ${F}`; g.fillText([job.meta.room,job.meta.company,job.meta.date].filter(Boolean).join('  ·  '),92,190);
+  [['문 색',KD.FIN[st.door].name,KD.FIN[st.door].color],['속장',WR.BODY[st.body].name.replace(' (속장)',''),WR.BODY[st.body].color]].forEach(([a,b,col],i)=>{ const x=90+i*1110, y=1720;
+    g.fillStyle=col; g.fillRect(x,y,120,120); g.strokeStyle='#8a9296'; g.lineWidth=3; g.strokeRect(x,y,120,120); g.fillStyle='#6a7478'; g.font=`500 38px ${F}`; g.fillText(a,x+150,y+45); g.fillStyle='#1b2427'; g.font=`600 52px ${F}`; g.fillText(b,x+150,y+108); });
+  return c; }
+WR.packPages=async function(job,st,v3,W){ if(document.fonts&&document.fonts.ready) await document.fonts.ready; const S2C=KD.svgToCanvas;
+  const out=[cover(job,st,v3,W), await S2C(WR.elev(job,st,'front'),W), await S2C(WR.elev(job,st,'inside'),W), await S2C(WR.plan(job,st),W)];
+  if(st.order!==false&&job.units.length) out.push(await S2C(WR.orderPage(job,st,WR.order(job,st),{}),W)); return out; };
+WR.packFile=async function(job,st,v3,kind){ const pg=await WR.packPages(job,st,v3,kind==='pdf'?2400:1440), base=KD.fileBase(job);
+  if(kind==='pdf'){ if(!window.jspdf) throw new Error('PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); const PW=842; let pdf=null;
+    for(const c of pg){ const PH=PW*c.height/c.width, o=PH>PW?'p':'l'; if(!pdf) pdf=new window.jspdf.jsPDF({unit:'pt',format:[PW,PH],orientation:o,compress:true}); else pdf.addPage([PW,PH],o); pdf.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,PW,PH); }
+    return {blob:pdf.output('blob'),name:`${base}_붙박이장도면.pdf`}; }
+  const gap=40, W=pg[0].width, H=pg.reduce((s,c)=>s+c.height,0)+gap*(pg.length-1), c=document.createElement('canvas'); c.width=W; c.height=H;
+  const g=c.getContext('2d'); g.fillStyle='#d9dcdc'; g.fillRect(0,0,W,H); let y=0; for(const p of pg){ g.drawImage(p,0,y); y+=p.height+gap; }
+  return {blob:await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),name:`${base}_붙박이장도면.jpg`}; };
+})(window.KD);

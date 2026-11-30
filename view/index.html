@@ -172,6 +172,7 @@ $('reset').onclick=()=>{ st={...st0}; update(true); };
   let data=null;
   try{ data=await KD.decodeShare(location.hash); }catch(e){ showEmpty(e.message||'링크를 열 수 없어요. 받은 링크를 끝까지 복사했는지 확인해 주세요.'); return; }
   if(!data||!data.S){ showEmpty('받은 링크로 열어 주세요. 링크 끝부분이 잘리면 시안이 보이지 않아요.'); return; }
+  if(data.S.kind==='wardrobe'){ location.replace('wardrobe.html'+location.search+location.hash); return; } // 붙박이장 링크
   try{ job=KD.fromForm(data.S); src=data.S; }catch(e){ showEmpty('시안을 불러오지 못했어요. 담당 업체에 다시 요청해 주세요.'); return; }
   st={...job.opts,...(data.st||{})}; st0={...st};
   document.title=`${job.meta.site} 주방 시안`;

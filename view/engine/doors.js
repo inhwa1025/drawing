@@ -232,6 +232,8 @@ const nowStr=()=>{ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `$
  * ② 고친 오더 = 문을 눌러 크기를 바꾼 오더. 3D · 도면은 그대로.
  * o = {job, st, S, sign, onChange()} → {render()} */
 KD.orderUI=function(el,o){
+  // o.api: 붙박이장처럼 다른 장을 쓸 때 계산 함수 묶음 {order, pages, set, clear}. 없으면 주방
+  const A=o.api||{order:KD.doorOrder,pages:KD.orderPages,set:KD.setDoorEdit,clear:KD.clearDoorEdits};
   if(!document.getElementById('kd-oui-css')){ const c=document.createElement('style'); c.id='kd-oui-css'; c.textContent=`
 .oui{display:grid;gap:10px;color:var(--ink,#1b2427)}
 .oui-help{background:var(--panel,#fff);border:1px solid var(--line,#d0d7d9);border-radius:6px;padding:10px 12px;font-size:13.5px;line-height:1.55}
@@ -271,15 +273,15 @@ KD.orderUI=function(el,o){
       현장에서 <b>문 크기만</b> 조금 바꿔야 하면 ② <b>고친 오더</b>에서 문을 눌러 숫자를 바꾸세요. 3D는 그대로이고 문짝 오더만 바뀌어요.</div>
     <div class="oui-seg" role="tablist"></div><div class="oui-tip"></div><div class="oui-ok"></div><div class="oui-list"></div><div class="oui-page"></div><div class="oui-edw"></div></div>`;
   const q=s=>el.querySelector(s);
-  const paint=()=>{ const {job,st}=o, cur=KD.doorOrder(job,st), n=cur.edited.length, ord=mode==='raw'?KD.doorOrder(job,st,{raw:true}):cur;
+  const paint=()=>{ const {job,st}=o, cur=A.order(job,st), n=cur.edited.length, ord=mode==='raw'?A.order(job,st,{raw:true}):cur;
     q('.oui-seg').innerHTML=`<button type="button" role="tab" data-m="raw" aria-selected="${mode==='raw'}">① 입력한 대로<small>양식 크기로 자동 계산</small></button>`
       +`<button type="button" role="tab" data-m="edit" aria-selected="${mode==='edit'}">② 고친 오더${n?` · ${n}개`:''}<small>문을 눌러 크기 바꾸기</small></button>`;
     const tip=q('.oui-tip'); tip.className='oui-tip'+(mode==='edit'&&n?' ed':'');
     tip.innerHTML=mode==='raw'?(n?`고친 문이 ${n}개 있어요. ②에서 확인하세요.`:'문 크기를 바꾸려면 ② 고친 오더를 누르세요.')
       :n?`주황색 = 고친 문 (${cur.edited.map(d=>d.no).join(', ')}) <button type="button" data-clear>모두 입력한 대로</button>`:'고칠 문을 누르세요 (아래 번호나 그림).';
-    q('.oui-list').innerHTML=ord.walls.filter(w=>w.rows.length).map(w=>`<div class="oui-wl">${w.run.id}면</div>`+w.rows.map(d=>`<button type="button" data-no="${d.no}" class="${d.edited?'ed':''}"><b>${d.no}</b> ${fm(d.W)} × ${fm(d.H)}<small>${LN[d.layer]} ${d.kind}${d.edited?` · 처음 ${fm(d.auto.W)}×${fm(d.auto.H)}`:''}</small></button>`).join('')).join('');
+    q('.oui-list').innerHTML=ord.walls.filter(w=>w.rows.length).map(w=>`<div class="oui-wl">${w.title||w.run.id+'면'}</div>`+w.rows.map(d=>`<button type="button" data-no="${d.no}" class="${d.edited?'ed':''}"><b>${d.no}</b> ${fm(d.W)} × ${fm(d.H)}<small>${d.layer?LN[d.layer]:d.where} ${d.kind}${d.edited?` · 처음 ${fm(d.auto.W)}×${fm(d.auto.H)}`:''}</small></button>`).join('')).join('');
     q('.oui-page').className='oui-page'+(mode==='edit'?' can':'');
-    q('.oui-page').innerHTML=KD.orderPages(o.job,o.st,ord,o.sign||{},{title:mode==='raw'?'문짝 오더 (입력한 대로)':'문짝 오더',live:cur})[0];
+    q('.oui-page').innerHTML=A.pages(o.job,o.st,ord,o.sign||{},{title:mode==='raw'?'문짝 오더 (입력한 대로)':'문짝 오더',live:cur})[0];
     const c=KD.orderConfirm(o.job,cur);
     q('.oui-ok').innerHTML=c.ok?`<div class="oui-okd">✓ <b>${esc(c.by)}</b> 님이 ${esc(c.at)}에 이 오더를 확인했어요 · 확인 번호 <b>${c.sig}</b></div>`
       :o.allowConfirm?`<div class="oui-cf"><b>${c.by?'확인한 뒤 문 크기가 바뀌었어요. 다시 확인해 주세요.':'이 오더로 문짝을 짜도 되는지 확인해 주세요. 확인 전에는 제작하지 않아요.'}</b>
@@ -290,7 +292,7 @@ KD.orderUI=function(el,o){
     return cur; };
   const okReady=()=>{ const b=q('[data-okgo]'); if(b) b.disabled=!(q('[data-ok1]').checked&&q('[data-okby]').value.trim()); };
   const editor=()=>{ const w=q('.oui-edw'); if(!sel||mode!=='edit'){ w.innerHTML=''; return; }
-    const d=KD.doorOrder(o.job,o.st).rows.find(x=>x.no===sel); if(!d){ w.innerHTML=''; return; }
+    const d=A.order(o.job,o.st).rows.find(x=>x.no===sel); if(!d){ w.innerHTML=''; return; }
     w.innerHTML=`<div class="oui-ed" role="dialog" aria-label="${d.no} 문 크기 바꾸기"><h3>${d.no} <small>${esc(d.where)} ${d.kind} · 장 ${fm(d.ow)} 자리</small></h3>
       <div class="was">① 입력한 대로: <b>${fm(d.auto.W)} × ${fm(d.auto.H)}</b></div>
       <div class="row"><label>실제로 짤 가로<input type="text" inputmode="decimal" data-ax="W" value="${fm(d.W)}"></label><span style="padding-bottom:12px">×</span><label>세로<input type="text" inputmode="decimal" data-ax="H" value="${fm(d.H)}"></label></div>
@@ -298,16 +300,16 @@ KD.orderUI=function(el,o){
   const changed=()=>{ paint(); o.onChange&&o.onChange(); };
   el.addEventListener('click',e=>{ const b=e.target.closest('button,[data-no]'); if(!b) return;
     if(b.hasAttribute('data-okgo')){ const by=q('[data-okby]').value.trim(); if(!by||!q('[data-ok1]').checked) return;
-      o.S.orderOK={by,at:nowStr(),sig:KD.orderSig(KD.doorOrder(o.job,o.st))}; mode='edit'; sel=null; changed(); editor(); return; }
+      o.S.orderOK={by,at:nowStr(),sig:KD.orderSig(A.order(o.job,o.st))}; mode='edit'; sel=null; changed(); editor(); return; }
     if(b.dataset.m){ mode=b.dataset.m; sel=null; paint(); editor(); return; }
-    if(b.hasAttribute('data-clear')){ KD.clearDoorEdits(o.S,o.job); sel=null; changed(); editor(); return; }
+    if(b.hasAttribute('data-clear')){ A.clear(o.S,o.job); sel=null; changed(); editor(); return; }
     if(b.hasAttribute('data-close')){ sel=null; editor(); return; }
-    if(b.hasAttribute('data-undo')){ const d=KD.doorOrder(o.job,o.st).rows.find(x=>x.no===sel); if(d){ KD.setDoorEdit(o.S,d,'W',''); KD.setDoorEdit(o.S,d,'H',''); } changed(); editor(); return; }
+    if(b.hasAttribute('data-undo')){ const d=A.order(o.job,o.st).rows.find(x=>x.no===sel); if(d){ A.set(o.S,d,'W',''); A.set(o.S,d,'H',''); } changed(); editor(); return; }
     if(b.dataset.no){ if(mode!=='edit'){ mode='edit'; paint(); } sel=b.dataset.no; editor(); const i=q('.oui-ed input'); if(i){ i.focus(); i.select(); } } });
   el.addEventListener('change',e=>{ if(e.target.hasAttribute&&e.target.hasAttribute('data-ok1')) okReady(); });
   el.addEventListener('input',e=>{ if(e.target.hasAttribute&&e.target.hasAttribute('data-okby')){ okReady(); return; }
     const ax=e.target.dataset&&e.target.dataset.ax; if(!ax||!sel) return;
-    const d=KD.doorOrder(o.job,o.st).rows.find(x=>x.no===sel); if(d&&KD.setDoorEdit(o.S,d,ax,e.target.value)) changed(); });
+    const d=A.order(o.job,o.st).rows.find(x=>x.no===sel); if(d&&A.set(o.S,d,ax,e.target.value)) changed(); });
   el.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.ax){ sel=null; editor(); } });
   const render=()=>{ paint(); editor(); };
   render(); return {render, close(){ sel=null; editor(); }};

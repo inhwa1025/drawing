@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>붙박이장 시안</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 고객용 주방 시안 보기: 3D 돌려보기 · 색 바꿔보기 · 도면 보기 · PDF 받기. 업자 데이터 입력 기능은 없다 */
+:root{
+  --bg:#eef1f1; --panel:#ffffff; --ink:#1b2427; --muted:#5a676c; --line:#d0d7d9; --field:#f6f8f8;
+  --accent:#1d5c74; --accent-ink:#ffffff; --ok:#2e7a4b; --err:#b3261e; --paper:#fbfaf6; --stage3d:#dfe4e5;
+  --font-ui:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12181a; --panel:#1a2225; --ink:#e4e9ea; --muted:#9aa7ac; --line:#2c383c; --field:#222c2f;
+  --accent:#6fb4cd; --accent-ink:#0c1a1f; --ok:#6cc08a; --err:#f08a80; --stage3d:#263034; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12181a; --panel:#1a2225; --ink:#e4e9ea; --muted:#9aa7ac; --line:#2c383c; --field:#222c2f;
+  --accent:#6fb4cd; --accent-ink:#0c1a1f; --ok:#6cc08a; --err:#f08a80; --stage3d:#263034; color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:var(--font-ui);font-size:14px;line-height:1.55}
+.app{max-width:1280px;margin:0 auto;padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media (max-width:900px){.work{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:0}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tab{appearance:none;border:0;background:none;color:var(--muted);font:500 14px var(--font-ui);padding:12px 16px;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;min-height:44px}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.view{height:clamp(340px,62vh,700px);position:relative}
+#v3d{background:var(--stage3d);touch-action:none}
+#v3d canvas{display:block;width:100%;height:100%}
+.hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--muted);background:var(--panel);padding:3px 8px;border-radius:3px;opacity:.9}
+#sheet{background:var(--paper);overflow:auto}
+#sheet svg{display:block;width:100%;height:100%}
+#sheet.order{height:auto;max-height:none;background:var(--bg);padding:12px 0}
+#sheet.order .oui-page svg{height:auto}
+.obar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:10px}
+aside{display:grid;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;display:grid;gap:10px;min-width:0}
+.card h2{margin:0;font-size:14px;font-weight:600}
+.lbl{font-size:12px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.chip{appearance:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;color:var(--ink);font:500 12.5px var(--font-ui);padding:6px 10px 6px 6px;border-radius:4px;cursor:pointer;min-height:36px}
+.chip.t{padding-left:10px}
+.chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.dot{width:20px;height:20px;border-radius:3px;border:1px solid rgba(0,0,0,.25);flex:none}
+.dot.gloss{background-image:linear-gradient(135deg,rgba(255,255,255,.8) 0 28%,rgba(255,255,255,0) 55%)}
+.dot.two{background:linear-gradient(180deg,var(--a) 0 50%,var(--b) 50% 100%)}
+.swgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.sw{appearance:none;border:1px solid var(--line);background:none;padding:0;border-radius:4px;cursor:pointer;color:var(--ink);text-align:left;overflow:hidden}
+.sw i{display:block;aspect-ratio:1/1;background-size:220%}
+.sw small{display:block;font-size:10.5px;padding:3px 4px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:5px;min-height:42px;padding:0 16px;font:600 14px var(--font-ui);cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tab:focus-visible,.chip:focus-visible,.sw:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.msg{font-size:13px;min-height:1.3em}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+.note{font-size:12px;color:var(--muted)}
+.empty{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:40px 20px;text-align:center;color:var(--muted)}
+.nogl{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);padding:24px;text-align:center}
+.app>*,#main,.work>*{min-width:0}
+[hidden]{display:none !important}
+footer{font-size:11.5px;color:var(--muted);text-align:center;padding-bottom:56px}
+</style>
+<style>
+.view{position:relative}
+.o3{position:absolute;right:12px;top:12px;z-index:2}
+#sheet.order{height:auto;max-height:none;background:var(--bg);padding:12px 0}
+#sheet.order .oui-page svg{height:auto}
+.obar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 id="ttl">붙박이장 시안</h1>
+    <div class="sub" id="sub"></div>
+  </header>
+  <div id="main" hidden>
+    <div class="work">
+      <section class="stage">
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <div class="view" id="v3d"><button class="btn o3" id="openBtn" type="button">문 열기</button><span class="hint">한 손가락: 돌리기 · 두 손가락: 확대 / 이동</span></div>
+        <div class="view" id="sheet" hidden></div>
+      </section>
+      <aside>
+        <div class="card"><h2>문 색상 바꿔보기</h2><div class="row" id="doorRow"></div></div>
+        <div class="card"><h2>속장 (안쪽) 색</h2><div class="row" id="bodyRow"></div></div>
+        <div class="card"><h2>손잡이</h2><div class="row" id="hdlRow"></div></div>
+        <div class="card">
+          <h2>저장하기</h2>
+          <div class="acts">
+            <button class="btn pri" id="pdf" type="button">PDF 받기</button>
+            <button class="btn" id="long" type="button">이미지 받기</button>
+            <button class="btn" id="reset" type="button">처음 색으로</button>
+          </div>
+          <div class="msg" id="dmsg"></div>
+          <div class="note">화면 색은 실제와 조금 다를 수 있어요. 실제 색과 결은 샘플로 확인해 주세요.</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <div class="empty" id="empty" hidden></div>
+  <footer>Interior drawing</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="engine/catalog.js"></script>
+<script src="engine/convert.js"></script>
+<script src="engine/pack.js"></script>
+<script src="engine/doors.js"></script>
+<script src="engine/wardrobe.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const WR=KD.WR; let job=null, st=null, st0=null, view='3d', v3=null, src=null;
+function showEmpty(t){ $('main').hidden=true; $('empty').hidden=false; $('empty').textContent=t; }
+const TABS=[['3d','3D'],['front','정면'],['inside','내부'],['plan','평면'],['order','문짝 오더']];
+function renderTabs(){ $('tabs').innerHTML=TABS.map(([k,l])=>`<button class="tab" role="tab" type="button" data-v="${k}" aria-selected="${k===view}">${l}</button>`).join(''); }
+$('tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return; view=b.dataset.v; renderTabs(); showView(); });
+function showView(){ $('v3d').hidden=view!=='3d'; $('sheet').hidden=view==='3d'; $('sheet').classList.toggle('order',view==='order');
+  if(view==='order'){ $('sheet').innerHTML='<div id="oui"></div><div class="obar"><span id="omsg2">고친 크기와 확인 기록은 이 주소에 같이 저장돼요. 확인한 뒤 <b>주소 복사</b>로 보내 주세요.</span><button class="btn" type="button" id="olink">주소 복사</button></div>';
+    KD.orderUI($('oui'),{job,st,S:src,api:WR.api,onChange:saveHash,allowConfirm:true}); $('olink').onclick=copyLink; return; }
+  if(view==='front'||view==='inside') $('sheet').innerHTML=WR.elev(job,st,view); else if(view==='plan') $('sheet').innerHTML=WR.plan(job,st); }
+function renderSide(){
+  const mk=(html,on,cb,cls='chip')=>{ const b=document.createElement('button'); b.className=cls; b.type='button'; b.setAttribute('aria-pressed',on); b.innerHTML=html; b.onclick=cb; return b; };
+  $('doorRow').replaceChildren(...Object.entries(KD.FIN).map(([k,f])=>mk(`<span class="dot${f.gloss?' gloss':''}" style="background-color:${f.color}"></span>${f.name}`,st.door===k,()=>{st.door=k;update();})));
+  $('bodyRow').replaceChildren(...Object.entries(WR.BODY).map(([k,f])=>mk(`<span class="dot" style="background-color:${f.color}"></span>${f.name.replace(' (속장)','')}`,st.body===k,()=>{st.body=k;update();})));
+  $('hdlRow').replaceChildren(...Object.entries(KD.HANDLE_NAME).map(([k,n])=>mk(n,(st.handle||'channel')===k,()=>{st.handle=k;update();},'chip t'))); }
+function update(){ if(v3) v3.build(job,st); renderSide(); showView(); }
+let hashT; function saveHash(){ clearTimeout(hashT); hashT=setTimeout(async()=>{ try{ history.replaceState(null,'','#'+await KD.encodeShare(src,st)); }catch(e){ console.warn(e); } },400); }
+async function copyLink(){ const m=$('omsg2'); try{ const url=location.href.split('#')[0]+'#'+await KD.encodeShare(src,st); await navigator.clipboard.writeText(url); m.textContent='주소를 복사했어요. 카톡에 붙여넣으세요.'; }catch(e){ m.textContent='복사가 안 돼요. 주소창의 주소를 길게 눌러 복사해 주세요.'; } }
+async function saveBlob(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); return '저장했어요.'; }
+async function deliver(kind){ const m=$('dmsg'); m.className='msg'; m.textContent='만드는 중…';
+  try{ const {blob,name}=await WR.packFile(job,st,v3,kind); m.className='msg ok'; m.textContent=await saveBlob(blob,name); }catch(e){ console.error(e); m.className='msg err'; m.textContent=e.message||'만들지 못했어요.'; } }
+$('pdf').onclick=()=>deliver('pdf'); $('long').onclick=()=>deliver('long');
+$('reset').onclick=()=>{ st={...st0}; update(); };
+$('openBtn').onclick=()=>{ if(!v3) return; v3.setOpen(!v3.isOpen()); $('openBtn').textContent=v3.isOpen()?'문 닫기':'문 열기'; };
+(async()=>{
+  let data=null;
+  try{ data=await KD.decodeShare(location.hash); }catch(e){ showEmpty(e.message||'링크를 열 수 없어요. 받은 링크를 끝까지 복사했는지 확인해 주세요.'); return; }
+  if(!data||!data.S){ showEmpty('받은 링크로 열어 주세요. 링크 끝부분이 잘리면 시안이 보이지 않아요.'); return; }
+  if(data.S.kind!=='wardrobe'){ location.replace('index.html'+location.search+location.hash); return; }
+  try{ job=WR.fromForm(data.S); src=data.S; }catch(e){ showEmpty('시안을 불러오지 못했어요. 담당 업체에 다시 요청해 주세요.'); return; }
+  st={...job.opts,...(data.st||{})}; st0={...st};
+  const title=`${job.meta.site}${job.meta.room?' '+job.meta.room:''} 붙박이장 시안`; document.title=title; $('ttl').textContent=title;
+  $('sub').textContent=[job.meta.company,job.meta.date].filter(Boolean).join(' · ');
+  $('main').hidden=false;
+  if(new URLSearchParams(location.search).get('t')==='order') view='order';
+  try{ v3=WR.view3d($('v3d')); if(v3) v3.build(job,st); }catch(e){ $('v3d').insertAdjacentHTML('beforeend','<div class="nogl">이 기기에서 3D를 표시할 수 없어요. 정면 탭을 확인해 주세요.</div>'); console.warn(e); }
+  renderTabs(); renderSide(); showView();
+})();
+</script>
+</body>
+</html>
