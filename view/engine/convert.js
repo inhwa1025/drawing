@@ -1,0 +1,169 @@
+/* 양식 데이터(#DATA) → 도면 데이터(job)
+ * 벽 배치, 코너 처리, 키큰장 건너뛰기, 상판/몰딩 계산을 여기서 한다.
+ * 좌표: mm. 각 벽(run)은 u = 벽을 바라보고 왼쪽→오른쪽, v = 벽에서 방 안쪽으로. */
+(function(KD){
+const num=x=>{ const n=parseInt(String(x??'').replace(/[^0-9]/g,''),10); return isNaN(n)?null:n; };
+const size2=s=>{ const m=String(s||'').match(/(\d{3,4})\D+(\d{3,4})/); return m?[+m[1],+m[2]]:null; };
+KD.num=num;
+
+/* 카톡 붙여넣기 → 양식 객체. '#DATA {…}' 줄을 찾는다. JSON만 붙여넣어도 된다 */
+KD.parsePaste=function(text){
+  const t=String(text||'').trim();
+  if(!t) throw new Error('비어 있어요. 카톡 내용을 붙여넣어 주세요.');
+  const i=t.indexOf('#DATA'); const body=i>=0?t.slice(i+5):t;
+  const a=body.indexOf('{'), b=body.lastIndexOf('}');
+  if(a<0||b<0) throw new Error('#DATA 줄을 찾지 못했어요. 카톡 메시지 전체를 복사해서 붙여넣어 주세요.');
+  try{ return JSON.parse(body.slice(a,b+1).replace(/\r?\n/g,'')); }
+  catch(e){ throw new Error('#DATA 줄이 잘렸거나 바뀌었어요. 업자분께 "보낼 내용 만들기"로 다시 복사해 달라고 해주세요.'); }
+};
+
+/* 기본 치수(높이 · 깊이). 양식에서도 실제 문짝 크기를 보여줄 때 같은 계산을 쓴다 */
+KD.makeSTD=function(S,W=[]){
+  const F=KD.FIXED, sd={...KD.DEFAULT_STD}; for(const k in (S.std||{})){ const n=num(S.std[k]); if(n) sd[k]=n; }
+  const ceil=num(S.ceil); if(!ceil) W.push(`천장고가 없어 ${sd.ceil}으로 그렸어요.`);
+  const STD={ceil:ceil||sd.ceil, mold:sd.mold, upH:sd.upH, toe:sd.toe, ctrT:F.ctrT, door:F.door, gap:F.gap, toeInset:F.toeInset,
+    ctrD:sd.ctrD, upD:sd.upD, tallD:sd.ctrD-F.overhang-F.door, baseZ1:sd.baseH-F.ctrT, baseH:sd.baseH};
+  STD.upZ1=STD.ceil-STD.mold; STD.upZ0=STD.upZ1-STD.upH;
+  return STD;
+};
+
+KD.fromForm=function(S){
+  const W=[], F=KD.FIXED, STD=KD.makeSTD(S,W);
+
+  const app=S.app||{}, fin=S.fin||{}, util=S.util||{};
+  const fr={...(KD.FRIDGES[app.fridge]||KD.FRIDGES['4도어'])}; const fs=size2(app.fridgeSize); if(fs){ fr.w=fs[0]; fr.h=fs[1]; }
+
+  // 벽 길이를 안 적은 벽은 모듈 합계로 길이를 정한다 (예전에는 벽이 통째로 빠져 ㄱ자가 일자로 나왔음, 2026-12-01)
+  const sumW=l=>(l||[]).reduce((a,m)=>a+(num(m.w)||0),0);
+  const walls=(S.walls||[]).map(w=>{ if(num(w.len)) return w; const g=Math.max(sumW(w.base),sumW(w.upper)); if(!g) return w;
+    W.push(`${w.id}벽 길이가 없어 모듈 합계 ${g}로 그렸어요. 실측 길이를 받아주세요.`); return {...w,len:String(g)}; }).filter(w=>num(w.len));
+  if(!walls.length) throw new Error('벽 길이가 하나도 없어요. 양식의 A벽 길이를 확인해 주세요.');
+  const LA=num(walls[0].len);
+  const kindOf=(w,i)=> i===0?'main': /오른쪽/.test(w.pos||'')?'right': /왼쪽/.test(w.pos||'')?'left': /대면/.test(w.pos||'')?'island': /맞은편/.test(w.pos||'')?'opposite':'right';
+  const runs=walls.map((w,i)=>({id:w.id||'ABCDEF'[i], kind:kindOf(w,i), len:num(w.len), ctrD:num(w.ctrD)||STD.ctrD, ledge:num(w.ledge)||0, src:w}));
+  const A=runs[0];
+  for(const r of runs){
+    r.name=r.id+'면'; r.wall=r.kind!=='island'; r.range=[0,r.len];
+    if(r.kind==='main'){ r.origin=[0,0]; r.u=[1,0]; r.v=[0,1]; r.desc='정면 벽'; }
+    else if(r.kind==='right'){ r.origin=[LA,0]; r.u=[0,1]; r.v=[-1,0]; r.desc='A벽 오른쪽 벽'; }
+    else if(r.kind==='left'){ r.origin=[0,r.len]; r.u=[0,-1]; r.v=[1,0]; r.desc='A벽 왼쪽 벽'; }
+    else { r.aisle=num(r.src.aisle)||F.aisle; r.origin=[LA,A.ctrD+r.aisle+r.ctrD]; r.u=[-1,0]; r.v=[0,-1]; r.desc=r.kind==='island'?'대면형 (A벽 맞은편)':'A벽 맞은편 벽';
+      if(!num(r.src.aisle)) W.push(`${r.id}벽 통로 폭이 없어 ${F.aisle}으로 그렸어요.`); }
+  }
+  const right=runs.find(r=>r.kind==='right'), left=runs.find(r=>r.kind==='left');
+  for(const r of runs){ r.reserve=[];
+    if(r.kind==='right') r.reserve.push([0,A.ctrD]);
+    if(r.kind==='left') r.reserve.push([r.len-A.ctrD,r.len]); }
+
+  /* 코너를 꺾인 벽이 갖는 경우 (2026-12-01 덕산117): A벽 하부가 코너 쪽에서 (꺾인 벽 상판 깊이 − 앞턱)쯤 비고,
+   * 꺾인 벽 첫 장(코너 쪽)이 A 상판 밑으로 들어간다. 업자가 그 장을 '문 1짝'으로 적어도 코너장으로 본다. */
+  const baseOf=r=>(r.src.base||[]).filter(m=>num(m.w));
+  const aBase=baseOf(A), aGap=A.len-sumW(aBase), aEnd={R:aBase[aBase.length-1], L:aBase[0]};
+  const isCorner=m=>m&&(KD.BASE_TYPES[m.t]||{}).type==='corner', autoCorner=new Set();
+  for(const t of [right,left].filter(Boolean)){
+    const list=baseOf(t), m=t.kind==='right'?list[0]:list[list.length-1], side=t.kind==='right'?'R':'L';
+    if(!m||isCorner(aEnd[side])) continue;
+    const near=Math.abs(aGap-(t.ctrD-F.overhang))<=60;
+    if(isCorner(m)||(near&&num(m.w)>A.ctrD+200&&['door'].includes((KD.BASE_TYPES[m.t]||{}).type))){
+      if(!isCorner(m)){ autoCorner.add(m); W.push(`${t.id}벽 ${t.kind==='right'?'첫':'마지막'} 장 ${num(m.w)}이 A벽 상판 밑으로 들어가 코너장으로 그렸어요. 양식에서 '코너장'으로 골라주세요.`); }
+      t.ownsCorner=true; if(side==='L'&&near) A.startU=aGap; }
+  }
+  // 상부도 같다: A벽 상부가 코너 쪽에서 상부장 깊이(300~320)만큼 비면 꺾인 벽 코너 쪽 첫 상부장이 코너장 (앞 320 막힘)
+  const upOf=r=>(r.src.upper||[]).filter(m=>num(m.w)), uGap=A.len-sumW(upOf(A)), autoCornerUp=new Set();
+  const upNear=uGap>=STD.upD-10&&uGap<=STD.upD+F.door+10;
+  for(const t of [right,left].filter(Boolean)){
+    const list=upOf(t), m=t.kind==='right'?list[0]:list[list.length-1]; if(!m||!upNear) continue;
+    const sp=KD.UPPER_TYPES[m.t]||{};
+    if(sp.type==='door'&&num(m.w)>STD.upD+F.door+200){ autoCornerUp.add(m); W.push(`${t.id}벽 상부 ${num(m.w)}이 코너에 들어가 코너장(앞 ${STD.upD+F.door} 막힘)으로 그렸어요.`); }
+    if(t.kind==='left'&&(sp.type==='corner'||autoCornerUp.has(m))) A.upStartU=uGap;
+  }
+
+  for(const r of runs){
+    const bodyD=r.ctrD-r.ledge-F.door-F.overhang; r.baseD=bodyD; r.placed=[]; r.basePts=[0];
+    const base=(r.src.base||[]).filter(m=>num(m.w)), specs=base.map(m=>({m,s:autoCorner.has(m)?KD.BASE_TYPES['코너장']:KD.BASE_TYPES[m.t]}));
+    let u=r.startU||0; if(u) r.basePts=[u];
+    specs.forEach(({m,s},i)=>{
+      const w=num(m.w); let spec=s;
+      if(!spec){ W.push(`${r.id}벽 하부 ${i+1}번(${w})에 종류가 없어 문으로 그렸어요.`); spec={type:'door'}; }
+      let layer=spec.tall?'tall':'base';
+      if(spec.type==='ep'||spec.type==='filler'){ if([specs[i-1],specs[i+1]].some(x=>x&&x.s&&x.s.tall)) layer='tall'; }
+      const p={idx:i+1,layer,type:spec.type,n:spec.n,mode:spec.mode,w,u0:u,u1:u+w,label:autoCorner.has(m)?'코너장':m.t||'문',v0:layer==='base'?r.ledge:0,d:layer==='base'?bodyD:STD.tallD};
+      p.defD=p.d; if(m.h==='L'||m.h==='R') p.hinge=m.h; if(Array.isArray(m.dw)) p.dw=m.dw;
+      if(r.reserve.some(([a,b])=>p.u0>=a-1&&p.u1<=b+1)&&(spec.type==='corner'||spec.type==='gap')) p.skip=true;
+      if(spec.type==='corner'&&!p.skip){
+        if(r.kind==='main'&&right&&p.u1>=r.len-1){ p.blind=Math.min(right.ctrD,w); p.blindSide='R'; }
+        else if(r.kind==='main'&&left&&p.u0<=1){ p.blind=Math.min(left.ctrD,w); p.blindSide='L'; }
+        // 코너장을 꺾인 벽 쪽에 두는 업자도 있다 (2026-12-01 덕산117): 꺾인 벽 첫 장이 A벽 상판 밑으로 들어가 막힘
+        else if(r.kind==='right'&&p.u0<=1){ p.blind=Math.min(A.ctrD,w); p.blindSide='L'; }
+        else if(r.kind==='left'&&p.u1>=r.len-1){ p.blind=Math.min(A.ctrD,w); p.blindSide='R'; }
+        else { p.blind=0; W.push(`${r.id}벽 코너장(${w})이 꺾이는 벽에 붙어 있지 않아 일반 장으로 그렸어요.`); }
+      }
+      if(spec.type==='fridge') p.fridge={...fr};
+      if(spec.type==='kimchi') p.fridge={...KD.KIMCHI,w:Math.min(KD.KIMCHI.w,w-40)};
+      if(!p.skip) r.placed.push(p);
+      u+=w; r.basePts.push(u);
+    });
+    r.baseSum=u;
+    const talls=r.placed.filter(p=>p.layer==='tall').map(p=>[p.u0,p.u1]);
+    const free=x=>{ let mv=true; while(mv){ mv=false; for(const [a,b] of talls) if(x>=a-.5&&x<b-.5){ x=b; mv=true; } } return x; };
+    let uu=r.upStartU||0; r.upperSum=0; r.upperPts=[];
+    (r.src.upper||[]).filter(m=>num(m.w)).forEach((m,i)=>{
+      const w=num(m.w); let spec=autoCornerUp.has(m)?KD.UPPER_TYPES['코너장']:KD.UPPER_TYPES[m.t];
+      if(!spec){ W.push(`${r.id}벽 상부 ${i+1}번(${w})에 종류가 없어 문으로 그렸어요.`); spec={type:'door'}; }
+      uu=free(uu); const d=num(m.d)||spec.d||STD.upD;
+      const up={idx:i+1,layer:'upper',type:spec.type,n:spec.n,w,u0:uu,u1:uu+w,label:autoCornerUp.has(m)?'코너장':m.t||'문',v0:0,d,defD:STD.upD,...(m.h==='L'||m.h==='R'?{hinge:m.h}:{}),...(Array.isArray(m.dw)?{dw:m.dw}:{})};
+      if(spec.type==='corner'){ // 상부 코너장: 다른 벽 상부장(깊이+문)에 가려지는 만큼 막힘
+        const hid=STD.upD+F.door;
+        if(r.kind==='main'&&right&&up.u1>=r.len-1){ up.blind=Math.min(hid,w); up.blindSide='R'; }
+        else if(r.kind==='main'&&left&&up.u0<=1){ up.blind=Math.min(hid,w); up.blindSide='L'; }
+        else if(r.kind==='right'&&up.u0<=1){ up.blind=Math.min(hid,w); up.blindSide='L'; }
+        else if(r.kind==='left'&&up.u1>=r.len-1){ up.blind=Math.min(hid,w); up.blindSide='R'; }
+        else up.blind=0; }
+      r.placed.push(up);
+      r.upperPts.push(uu,uu+w); uu+=w; r.upperSum+=w;
+    });
+    r.upperEnd=uu;
+    const bs=r.placed.filter(p=>p.layer==='base').sort((a,b)=>a.u0-b.u0);
+    r.counters=[]; for(const p of bs){ const l=r.counters[r.counters.length-1]; if(l&&p.u0<=l.u1+1) l.u1=Math.max(l.u1,p.u1); else r.counters.push({u0:p.u0,u1:p.u1,v0:0,v1:r.ctrD,holes:[]}); }
+    r.molding=[]; for(const p of r.placed.filter(p=>p.layer!=='base').sort((a,b)=>a.u0-b.u0)){ const dd=p.v0+p.d+F.door, l=r.molding[r.molding.length-1];
+      if(l&&Math.abs(p.u0-l[1])<1&&l[2]===dd) l[1]=p.u1; else r.molding.push([p.u0,p.u1,dd]); }
+  }
+
+  const fx={cooktops:[],sinks:[],gas:null,water:null,windows:[]};
+  const ck=KD.COOKTOPS[app.cooktop]||{kind:'gas',n:3}, ss=size2(app.sinkSize), faucet=KD.FAUCETS[app.faucet]||'goose';
+  for(const r of runs) for(const p of r.placed){
+    if(p.type==='cooktop'){ const w=Math.min(p.w-40,600), c=(p.u0+p.u1)/2; fx.cooktops.push({run:r.id,u0:c-w/2,u1:c+w/2,v0:r.ledge+40,v1:Math.min(r.ledge+540,r.ctrD-40),kind:ck.kind,n:ck.n}); }
+    if(p.type==='sink'){ const L=Math.min(ss?ss[0]:780,p.w-120), D=Math.min(ss?ss[1]:440,r.ctrD-r.ledge-110), c=(p.u0+p.u1)/2, v1=r.ctrD-60, v0=v1-D;
+      const hole={u0:c-L/2,u1:c+L/2,v0,v1}, k=r.counters.find(k=>hole.u0>=k.u0&&hole.u1<=k.u1); if(k) k.holes.push(hole);
+      const fv=Math.max(30,v0-35); fx.sinks.push({run:r.id,hole,faucetU:c,faucetV:fv,reach:(v0+v1)/2-fv,faucet}); }
+  }
+  const runOf=id=>runs.find(r=>r.id===id);
+  if(runOf(util.gasWall)&&num(util.gasX)!=null) fx.gas={run:util.gasWall,u:num(util.gasX),z:num(util.gasZ)||1000,pipe:!!util.gasPipe};
+  if(runOf(util.waterWall)&&num(util.waterX)!=null) fx.water={run:util.waterWall,u:num(util.waterX)};
+  if(runOf(util.winWall)&&num(util.winX)!=null&&num(util.winW)){ const z0=num(util.winZ)||1000; fx.windows.push({run:util.winWall,u0:num(util.winX),u1:num(util.winX)+num(util.winW),z0,z1:Math.min(STD.ceil-150,z0+1100)}); }
+
+  for(const r of runs){ r.context=[]; const bz=STD.baseH, F2=F.door;
+    if(r.kind==='main'){
+      if(right){ r.context.push({u0:r.len-(right.ownsCorner?right.ctrD-F.overhang:right.ctrD),u1:r.len,z0:0,z1:bz,label:right.id+'면 하부장 (측면)',ctr:true});
+        if(right.placed.some(p=>p.layer==='upper'&&p.u0<1)) r.context.push({u0:r.len-(STD.upD+F2),u1:r.len,z0:STD.upZ0,z1:STD.upZ1,label:right.id+'면 상부',up:true}); }
+      if(left){ r.context.push({u0:0,u1:left.ownsCorner?left.ctrD-F.overhang:left.ctrD,z0:0,z1:bz,label:left.id+'면 하부장 (측면)',ctr:true});
+        if(left.placed.some(p=>p.layer==='upper'&&p.u1>left.len-1)) r.context.push({u0:0,u1:STD.upD+F2,z0:STD.upZ0,z1:STD.upZ1,label:left.id+'면 상부',up:true}); }
+    }
+    if(r.kind==='right') r.context.push({u0:0,u1:A.ctrD,z0:0,z1:bz,label:'A면 코너',ctr:true});
+    if(r.kind==='left') r.context.push({u0:r.len-A.ctrD,u1:r.len,z0:0,z1:bz,label:'A면 코너',ctr:true});
+  }
+
+  const finKey=name=>Object.keys(KD.FIN).find(k=>KD.FIN[k].name===name);
+  const ctr=KD.COUNTERS.find(c=>fin.ctr&&fin.ctr.includes(c.name));
+  if(fin.ctr&&!ctr) W.push(`상판 "${fin.etc||fin.ctr}"는 목록에 없어 스톤파우더로 보여줘요.`);
+  const opts={up:finKey(fin.up)||'wg', low:finKey(fin.low)||'gg', ctr:(ctr||KD.COUNTERS[2]).id, hood:KD.HOODS[app.hood]||'slim', handle:KD.HANDLES[app.handle]||'channel', frc:'white', island:KD.ISLAND_FORM[app.island]||'none'};
+  { const is=size2(app.islandSize), ig=num(app.islandGap); if(is&&opts.island!=='none'){ opts.islandW=is[0]; opts.islandD=is[1]; } if(ig&&opts.island!=='none') opts.islandGap=ig; }
+
+  const pts=[]; for(const r of runs){ for(const [u,v] of [[0,-150],[r.len,-150],[0,r.ctrD],[r.len,r.ctrD]]){ pts.push([r.origin[0]+u*r.u[0]+v*r.v[0], r.origin[1]+u*r.u[1]+v*r.v[1]]); } }
+  const bounds={x0:Math.min(...pts.map(p=>p[0])),x1:Math.max(...pts.map(p=>p[0])),y0:Math.min(...pts.map(p=>p[1])),y1:Math.max(...pts.map(p=>p[1]))};
+
+  const job={meta:{site:S.site||'현장 미입력',company:S.company||'',date:S.date||'',shape:S.shape||''},STD,runs,fx,opts,bounds,warnings:W,app,src:S};
+  job.issues=KD.formIssues?KD.formIssues(S,job):[]; // engine/issues.js — 양식에서 빠진 정보와 그 처리
+  return job;
+};
+})(window.KD = window.KD || {});
