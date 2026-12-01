@@ -26,6 +26,8 @@ html,body{background:var(--bg);color:var(--ink)}
 body{font-family:var(--font-ui);font-size:15px;line-height:1.5}
 .wrap{max-width:640px;margin:0 auto;padding-block:16px 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:12px}
 header{display:grid;gap:8px}
+.guide{display:block;background:#eef4f6;border:1px solid #b9ccd3;border-radius:10px;padding:10px 12px;color:#1d5c74;font-weight:700;text-decoration:none}
+.more{color:#1d5c74;font-weight:700;white-space:nowrap}
 h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
 .lead{margin:0;color:var(--muted);font-size:13.5px}
 .cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
@@ -123,6 +125,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <header>
     <h1>주방 실측 양식</h1>
     <p class="lead">현장에서 체크만 하면 도면이 만들어져요. 다 쓰고 아래 <b>보낼 내용 만들기</b>를 눌러 카톡에 붙여넣어 주세요. 쓰던 내용은 이 폰에 자동 저장돼요.</p>
+    <a class="guide" href="../guide/" target="_blank" rel="noopener">처음이면 사용법 보기 — 예시 · A벽 B벽 · 코너 · 키큰장 →</a>
     <div class="cats" aria-label="양식 종류">
       <span class="cat on">주방 · 싱크대</span><a class="cat" href="../wardrobe/" style="text-decoration:none">붙박이장</a><span class="cat">락카장 (준비 중)</span><span class="cat">신발장 · 베란다장 (준비 중)</span>
     </div>
@@ -1072,7 +1075,7 @@ const sumOf=list=>list.reduce((a,m)=>a+(parseInt(m.w)||0),0);
 function tallNote(wi){ const w=S.walls[wi], b=w.base, sp=[]; let u=0;
   b.forEach((m,j)=>{ const bw=parseInt(m.w)||0, t=TALL_T.includes(m.t), ep=/휠라|EP/.test(m.t||'')&&[b[j-1],b[j+1]].some(x=>x&&TALL_T.includes(x.t));
     if((t||ep)&&bw){ const nm=t?m.t.replace(/ \(.*\)/,''):(/휠라/.test(m.t)?'휠라':'EP'), l=sp[sp.length-1]; if(l&&l.b===u){ l.b+=bw; l.p.push(nm+' '+bw); } else sp.push({b:u+bw,p:[nm+' '+bw]}); } u+=bw; });
-  return sp.map(s=>`<div class="tnote">▮ 키큰장 자리: ${s.p.join(' + ')} = ${s.p.reduce((a,x)=>a+parseInt(x.split(' ').pop()),0)} — 바닥부터 천장까지 한 덩어리라 <b>상부장 목록에 적지 않아요</b>. 위 칸도 키큰장으로 같이 만들어요.</div>`).join(''); }
+  return sp.map(s=>`<div class="tnote">▮ 키큰장 자리: ${s.p.join(' + ')} = ${s.p.reduce((a,x)=>a+parseInt(x.split(' ').pop()),0)} — 바닥부터 천장까지 한 덩어리라 <b>상부장 목록에 적지 않아요</b>. 위 칸도 키큰장으로 같이 만들어요. <a class="more" href="../guide/#tall" target="_blank" rel="noopener">자세히</a></div>`).join(''); }
 function tallSpan(w){ const b=w.base; let s=0;
   b.forEach((m,i)=>{ const t=TALL_T.includes(m.t), ep=/휠라|EP/.test(m.t||'')&&[b[i-1],b[i+1]].some(x=>x&&TALL_T.includes(x.t)); if(t||ep) s+=parseInt(m.w)||0; }); return s; }
 /* 색 견본: 도면과 같은 색 (catalog.js) */
@@ -1256,7 +1259,7 @@ function wallHTML(w,wi){
     <div class="grid3">${inp(`walls.${wi}.ctrD`,'상판 깊이 (다를 때만)',{num:1,ph:'기본값'})}${inp(`walls.${wi}.ledge`,'보조대 (뒤 턱) 폭',{num:1,ph:'없음'})}${/맞은편|대면/.test(w.pos||'')?inp(`walls.${wi}.aisle`,'통로 폭',{num:1,ph:'1100'}):''}</div>
     <div class="mods"><div class="mods-h"><span>하부장 · 키큰장 <small style="font-weight:400;color:var(--muted)">왼쪽부터</small></span><span id="sum-${wi}-base">${sumHTML(wi,'base')}</span></div>
       ${modRows(wi,'base')}<button class="btn add" type="button" data-add="${wi}.base">+ 하부 모듈 추가</button>${pvBox(wi,'base')}</div>
-    <div class="mods"><div class="mods-h"><span>상부장 <small style="font-weight:400;color:var(--muted)">왼쪽부터 · 꺾인 벽은 A벽 상부장 깊이(300) 다음부터 · 깊이는 다를 때만</small></span><span id="sum-${wi}-upper">${sumHTML(wi,'upper')}</span></div><div id="tn-${wi}">${tallNote(wi)}</div>
+    <div class="mods"><div class="mods-h"><span>상부장 <small style="font-weight:400;color:var(--muted)">왼쪽부터 · 꺾인 벽은 A벽 상부장 깊이(300) 다음부터 · 깊이는 다를 때만 <a class="more" href="../guide/#corner" target="_blank" rel="noopener">코너 설명</a></small></span><span id="sum-${wi}-upper">${sumHTML(wi,'upper')}</span></div><div id="tn-${wi}">${tallNote(wi)}</div>
       ${modRows(wi,'upper')}<button class="btn add" type="button" data-add="${wi}.upper">+ 상부 모듈 추가</button>${pvBox(wi,'upper')}</div>
     <label class="f" for="wm${wi}"><span>이 벽 메모 — 참고용, 도면에 안 들어가요 (기둥, 콘센트, 배관 등)</span><textarea id="wm${wi}" data-k="walls.${wi}.memo" placeholder="장 종류는 위 목록에서 고르세요">${esc(w.memo)}</textarea></label><div class="mhint" id="mh-${wi}">${memoHintHTML(w.memo)}</div>
   </div>`;
@@ -1273,7 +1276,7 @@ function render(){
     ${inp('ceil','천장고 (mm) — 상부장 높이 기준',{num:1,ph:'예: 2290',req:1})}
   </section>
   <section class="card"><h2>주방 모양</h2>${radio('shape',Object.keys(SHAPES))}
-    <p class="hint">A벽 = 주방에서 가장 긴 정면 벽. 각 벽은 <b>정면으로 바라보고 왼쪽부터</b> 순서대로 적어주세요.</p></section>
+    <p class="hint">A벽 = 주방에서 가장 긴 정면 벽. 각 벽은 <b>정면으로 바라보고 왼쪽부터</b> 순서대로 적어주세요. <a class="more" href="../guide/#wall" target="_blank" rel="noopener">그림으로 보기</a></p></section>
   <section class="card"><h2>벽별 모듈 <small>폭 mm</small></h2>
     ${S.walls.map(wallHTML).join('')}
     <button class="btn add" type="button" id="addwall">+ 벽 추가</button></section>
@@ -1284,7 +1287,7 @@ function render(){
     <div class="grid2">${sel('util.winWall','창문 벽',wallIds(),{none:'창문 없음'})}${inp('util.winX','창문 위치',{num:1})}</div>
     <div class="grid2">${inp('util.winW','창문 폭',{num:1})}${inp('util.winZ','창문 아래 높이',{num:1})}</div>
   </section>
-  <section class="card"><h2>문짝 높이 · 깊이 <small>다르면 고쳐주세요</small></h2>
+  <section class="card"><h2>문짝 높이 · 깊이 <small>다르면 고쳐주세요 <a class="more" href="../guide/#height" target="_blank" rel="noopener">설명</a></small></h2>
     <div class="grid3">${STD_F.map(([k,l])=>inp('std.'+k,l,{num:1})).join('')}</div><div class="stdz" id="stdz">${stdLine()}</div></section>
   <section class="card"><h2>가전 · 부속</h2>
     <div class="f"><span>냉장고</span>${radio('app.fridge',OPT.fridge)}</div>

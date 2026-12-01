@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>주방 실측 양식 사용법</title>
+<style>
+:root{--bg:#f4f5f4;--panel:#fff;--ink:#1b2427;--muted:#5a676c;--line:#d6dcdd;--accent:#1d5c74;--warn:#b3261e;--ok:#2e7a4b;--soft:#eef4f6;--hi:#fff4e5}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 'Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif;word-break:keep-all}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 80px}
+header{padding:8px 0 4px}
+h1{font-size:24px;margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 12px}
+.back{display:inline-block;margin-bottom:10px;color:var(--accent);font-weight:700;text-decoration:none}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+nav a{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;color:var(--ink);text-decoration:none}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 16px;margin:14px 0;scroll-margin-top:12px}
+h2{font-size:20px;margin:0 0 10px}
+h2 .n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-size:15px;margin-right:8px;vertical-align:2px}
+h3{font-size:16px;margin:16px 0 6px}
+p{margin:6px 0}
+ol,ul{margin:6px 0;padding-left:22px}
+li{margin:3px 0}
+.key{background:var(--hi);border-left:4px solid #e08a1e;border-radius:6px;padding:10px 12px;margin:10px 0}
+.key b{color:#9a4a05}
+.no{background:#fdecea;border-left:4px solid var(--warn);border-radius:6px;padding:10px 12px;margin:10px 0}
+.yes{background:#e9f5ee;border-left:4px solid var(--ok);border-radius:6px;padding:10px 12px;margin:10px 0}
+.form{background:#f8faf9;border:1px dashed #9fb0b4;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.7;overflow-x:auto}
+.form .w{font-weight:700;margin-top:6px}
+.form .w:first-child{margin-top:0}
+.form .l{padding-left:10px;white-space:nowrap}
+.arrow{text-align:center;font-size:22px;color:var(--accent);margin:6px 0}
+figure{margin:12px 0}
+figure img,figure svg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+figcaption{font-size:14px;color:var(--muted);margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+.big{font-size:18px;font-weight:800}
+.check li{list-style:none;margin-left:-22px;padding-left:26px;position:relative}
+.check li::before{content:'☐';position:absolute;left:0;color:var(--accent);font-weight:700}
+.top{display:block;text-align:right;font-size:13px;color:var(--muted);text-decoration:none;margin-top:8px}
+@media (max-width:420px){body{font-size:15px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header id="top">
+  <a class="back" href="../form/">← 양식으로 돌아가기</a>
+  <h1>주방 실측 양식 사용법</h1>
+  <p class="lead">현장에서 잰 대로 장 목록만 적으면 3D · 3D 오더 · 문짝 오더가 자동으로 만들어져요. 처음이면 <b>1번 예시</b>만 봐도 충분해요. 헷갈리는 건 아래 항목을 눌러 보세요.</p>
+  <nav>
+    <a href="#example">예시</a><a href="#wall">A벽 · B벽</a><a href="#corner">코너</a><a href="#tall">키큰장</a><a href="#width">장 폭 · 문 크기</a><a href="#height">문 높이</a><a href="#ep">EP · 깊이</a><a href="#send">보내기</a><a href="#check">자주 하는 실수</a>
+  </nav>
+</header>
+
+<section id="example">
+  <h2><span class="n">1</span>예시: 이렇게 적으면 이렇게 나와요</h2>
+  <p>ㄱ자 주방, 천장 2460, A벽 1920 · B벽 3020 현장이에요. 양식에는 이렇게 적었어요.</p>
+  <div class="form">
+    <div class="w">A벽 · 길이 1920 · 상판 깊이 600</div>
+    <div class="l">하부: 20 EP / 300 문 1짝 / 600 쿡탑장 (서랍 2단) / 300 문 1짝</div>
+    <div class="l">상부: 20 EP / 300 문 1짝 / 600 후드장 / 300 문 1짝 / 700 코너장</div>
+    <div class="w">B벽 (A벽 오른쪽 끝에서 꺾임) · 길이 3020 · 상판 깊이 700</div>
+    <div class="l">하부: 1030 코너장 / 900 싱크장 / 450 문 1짝 / 20 EP / 600 가전장 / 20 EP</div>
+    <div class="l">상부: 20 EP / 800 문 2짝 / 800 문 2짝 / 460 문 1짝</div>
+    <div class="w">문짝 높이</div>
+    <div class="l">상부장 문 795 / 하부장 문 610 / 걸레받이 150 / 몰딩 50</div>
+  </div>
+  <div class="arrow">▼</div>
+  <figure><img src="3d.png" alt="실사 3D: 백색 주방, 나무 바닥" loading="lazy"><figcaption><b>3D</b> — 고객에게 보여주는 실제 느낌 화면이에요. 손가락으로 돌려 볼 수 있고 색도 바꿔 볼 수 있어요.</figcaption></figure>
+  <figure><img src="o3d.png" alt="3D 오더: 문마다 가로 × 세로 숫자" loading="lazy"><figcaption><b>3D 오더</b> — 만드는 사람용이에요. 문 · 서랍마다 <b>실제 문짝 크기(가로 × 세로)</b>가 적혀 있어요. 장 폭이 아니라 공제한 문짝 크기예요.</figcaption></figure>
+  <figure><img src="order.png" alt="문짝 오더: 번호별 문 크기와 제작 합계" loading="lazy"><figcaption><b>문짝 오더</b> — 번호(A-1, B-3…)별 문 크기와 같은 크기끼리 묶은 제작 합계예요. 이대로 문짝을 주문하면 돼요.</figcaption></figure>
+  <div class="key">위 예시에서 <b>양식에 적은 건 장 폭(칸)</b>뿐이에요. 문짝 크기는 프로그램이 계산해요. 예: 800 문 2짝 → 문짝 <b>396 × 795</b> 2장.</div>
+</section>
+
+<section id="wall">
+  <h2><span class="n">2</span>A벽 · B벽 정하는 법</h2>
+  <ol>
+    <li><b>A벽 = 주방에서 가장 긴 정면 벽</b>이에요. 헷갈리면 싱크대를 마주 보고 섰을 때 정면 벽.</li>
+    <li>꺾이는 벽이 B벽이에요. A벽 오른쪽에서 꺾이면 "A벽 오른쪽 끝에서 꺾임"을 고르세요.</li>
+    <li>모든 벽은 <b>그 벽을 정면으로 바라보고 왼쪽부터</b> 적어요.</li>
+  </ol>
+  <figure>
+  <svg viewBox="-260 -330 2560 3650" xmlns="http://www.w3.org/2000/svg" font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" role="img" aria-label="ㄱ자 주방 위에서 본 그림">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d5c74"/></marker>
+      <pattern id="hat" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="60" stroke="#b9a37a" stroke-width="14"/></pattern></defs>
+    <rect x="-60" y="-60" width="2040" height="60" fill="#55605f"/><rect x="1920" y="-60" width="60" height="3080" fill="#55605f"/>
+    <text x="960" y="-120" font-size="120" font-weight="700" text-anchor="middle" fill="#1b2427">A벽 1920</text>
+    <text x="2080" y="1500" font-size="120" font-weight="700" text-anchor="middle" fill="#1b2427" transform="rotate(90 2080 1500)">B벽 3020</text>
+    <g stroke="#1b2427" stroke-width="8" fill="#fff">
+      <rect x="0" y="0" width="20" height="600" fill="#cfd6da"/><rect x="20" y="0" width="300" height="600"/><rect x="320" y="0" width="600" height="600"/><rect x="920" y="0" width="300" height="600"/>
+      <rect x="1220" y="0" width="700" height="1030" fill="#fff"/><rect x="1220" y="1030" width="700" height="900"/><rect x="1220" y="1930" width="700" height="450"/>
+      <rect x="1320" y="2380" width="600" height="20" fill="#cfd6da"/><rect x="1320" y="2400" width="600" height="600" fill="#e3ecef"/><rect x="1320" y="3000" width="600" height="20" fill="#cfd6da"/>
+    </g>
+    <rect x="1224" y="4" width="692" height="596" fill="url(#hat)" opacity=".55"/>
+    <line x1="1220" y1="600" x2="1220" y2="1030" stroke="#c2410c" stroke-width="30"/>
+    <g font-size="80" text-anchor="middle" fill="#1b2427">
+      <text x="170" y="320">300</text><text x="620" y="320">쿡탑장</text><text x="1070" y="320">300</text>
+      <text x="1570" y="300">코너장 1030</text><text x="1570" y="400" font-size="62" fill="#7a5a1e">(앞 600은 A 상판 밑)</text>
+      <text x="1570" y="1500">싱크장 900</text><text x="1570" y="2180">450</text><text x="1620" y="2730">가전장</text>
+    </g>
+    <text x="1180" y="840" font-size="78" font-weight="700" text-anchor="end" fill="#c2410c">보이는 문 426</text>
+    <line x1="40" y1="1020" x2="1100" y2="1020" stroke="#1d5c74" stroke-width="16" marker-end="url(#ar)"/>
+    <text x="40" y="1140" font-size="80" fill="#1d5c74" font-weight="700">A벽: 왼쪽 → 오른쪽</text>
+    <line x1="1050" y1="1300" x2="1050" y2="2950" stroke="#1d5c74" stroke-width="16" marker-end="url(#ar)"/>
+    <text x="980" y="1420" font-size="80" fill="#1d5c74" font-weight="700" text-anchor="end">B벽:</text>
+    <text x="980" y="1520" font-size="80" fill="#1d5c74" font-weight="700" text-anchor="end">코너부터</text>
+    <text x="980" y="1620" font-size="80" fill="#1d5c74" font-weight="700" text-anchor="end">아래로</text>
+    <g transform="translate(560 2200)"><circle r="90" fill="#f6c86b" stroke="#1b2427" stroke-width="8"/><path d="M0 -200 L-50 -110 L50 -110 Z" fill="#1b2427"/></g>
+    <text x="560" y="2420" font-size="70" text-anchor="middle" fill="#5a676c">A벽을 보고 선 사람</text>
+    <g transform="translate(560 2900)"><circle r="90" fill="#f6c86b" stroke="#1b2427" stroke-width="8"/><path d="M200 0 L110 -50 L110 50 Z" fill="#1b2427"/></g>
+    <text x="560" y="3120" font-size="70" text-anchor="middle" fill="#5a676c">B벽을 보고 선 사람</text>
+  </svg>
+  <figcaption>위에서 본 그림(하부장). B벽을 보고 서면 왼쪽이 코너 쪽이라, B벽 목록은 코너장부터 시작해요.</figcaption>
+  </figure>
+  <div class="key">목록 합계가 벽 길이와 맞는지 양식 오른쪽 숫자로 확인하세요. <b>B벽 길이를 비우면</b> ㄱ자가 일자로 나올 수 있어요.</div>
+</section>
+
+<section id="corner">
+  <h2><span class="n">3</span>코너 (A벽과 B벽이 만나는 곳)</h2>
+  <h3>하부장: B벽 첫 칸에 코너장 전체 폭</h3>
+  <ul>
+    <li>B벽 하부 목록 <b>첫 칸에 코너장 전체 폭</b>(예: 1030)을 적어요. 벽에서부터 잰 길이예요.</li>
+    <li>A벽 하부는 코너장 앞에서 끝나요. 위 예시에서 A벽 하부 합계가 1220인 이유예요(1920 − B벽 상판 깊이 700).</li>
+    <li>코너장 앞 600은 A벽 상판 밑에 가려지고, <b>보이는 문만 문짝 오더에 나와요</b>(예: 426 × 610).</li>
+  </ul>
+  <div class="yes">예전처럼 <b>A벽 하부 끝에 코너장</b>을 적는 방식도 프로그램이 알아봐요. 편한 쪽으로 적되, 한 현장 안에서는 한 가지 방식으로 적어 주세요.</div>
+  <h3>상부장: B벽은 A벽 상부장 깊이(300) 다음부터</h3>
+  <figure>
+  <svg viewBox="-120 -200 2400 2780" xmlns="http://www.w3.org/2000/svg" font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" role="img" aria-label="상부장 코너 위에서 본 그림">
+    <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker></defs>
+    <rect x="-60" y="-60" width="2040" height="60" fill="#55605f"/><rect x="1920" y="-60" width="60" height="2500" fill="#55605f"/>
+    <g stroke="#1b2427" stroke-width="8" fill="#fff">
+      <rect x="0" y="0" width="20" height="300" fill="#cfd6da"/><rect x="20" y="0" width="300" height="300"/><rect x="320" y="0" width="600" height="300"/><rect x="920" y="0" width="300" height="300"/><rect x="1220" y="0" width="700" height="300" fill="#fff4e5"/>
+      <rect x="1620" y="300" width="300" height="20" fill="#cfd6da"/><rect x="1620" y="320" width="300" height="800"/><rect x="1620" y="1120" width="300" height="800"/><rect x="1620" y="1920" width="300" height="460"/>
+    </g>
+    <g font-size="80" text-anchor="middle" fill="#1b2427"><text x="620" y="180">후드장</text><text x="1570" y="180">A 코너장 700</text>
+      <text x="1770" y="740" transform="rotate(90 1770 740)">800 문 2짝</text><text x="1770" y="1540" transform="rotate(90 1770 1540)">800 문 2짝</text><text x="1770" y="2170" transform="rotate(90 1770 2170)">460</text></g>
+    <line x1="2060" y1="0" x2="2060" y2="300" stroke="#c2410c" stroke-width="14" marker-start="url(#ar2)" marker-end="url(#ar2)"/>
+    <text x="1540" y="560" font-size="72" font-weight="700" text-anchor="end" fill="#c2410c">빨간 300(A 상부장 깊이)은 B벽 목록에서 빼요</text><text x="2150" y="150" font-size="72" font-weight="700" fill="#c2410c" text-anchor="middle" transform="rotate(90 2150 150)">300</text>
+    <text x="1600" y="400" font-size="66" text-anchor="end" fill="#1b2427">EP 20 ↗</text>
+    <text x="200" y="900" font-size="78" fill="#1b2427">B벽 상부 목록:</text>
+    <text x="200" y="1010" font-size="78" font-weight="700" fill="#1d5c74">20 EP / 800 / 800 / 460</text>
+    <text x="200" y="1120" font-size="70" fill="#5a676c">(코너에서 300 떨어진 곳부터)</text>
+  </svg>
+  <figcaption>위에서 본 그림(상부장). A벽 상부가 코너까지 차 있으면, B벽 상부는 A벽 상부장 깊이 300 다음부터 재요. 첫 칸은 보통 EP 20이에요.</figcaption>
+  </figure>
+  <div class="no">B벽 상부를 벽 처음(코너)부터 재서 적으면 300만큼 밀려서 그려져요.</div>
+</section>
+
+<section id="tall">
+  <h2><span class="n">4</span>키큰장 (냉장고장 · 가전장 · 키큰장)</h2>
+  <p>키큰장은 바닥부터 천장까지 한 덩어리예요. <b>상부장도 하부장도 아니에요.</b></p>
+  <ol>
+    <li><b>하부 목록에만 한 번</b> 적어요(예: 20 EP / 600 가전장 / 20 EP).</li>
+    <li><b>상부 목록에는 적지 않아요.</b> 상부 목록은 키큰장 앞에서 끝나요. 키큰장 위 칸도 키큰장으로 같이 만들어요.</li>
+    <li>양식 상부 칸 위에 "▮ 키큰장 자리 …" 안내가 나오면 그 길이만큼은 상부 목록에서 빼면 돼요.</li>
+  </ol>
+  <figure>
+  <svg viewBox="-80 -180 3200 2760" xmlns="http://www.w3.org/2000/svg" font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" role="img" aria-label="B벽 정면 그림, 키큰장">
+    <rect x="0" y="2460" width="3020" height="20" fill="#55605f"/><line x1="0" y1="0" x2="3020" y2="0" stroke="#9aa3a7" stroke-width="6" stroke-dasharray="30 20"/>
+    <text x="0" y="-40" font-size="80" fill="#5a676c">천장</text><rect x="0" y="50" width="300" height="750" fill="#f1f3f3" stroke="#9aa3a7" stroke-width="6" stroke-dasharray="24 16"/><text x="150" y="400" font-size="62" text-anchor="middle" fill="#5a676c">A벽</text><text x="150" y="480" font-size="62" text-anchor="middle" fill="#5a676c">상부장</text><text x="150" y="560" font-size="62" text-anchor="middle" fill="#5a676c">300</text>
+    <g stroke="#1b2427" stroke-width="8" fill="#fff">
+      <rect x="300" y="50" width="20" height="750" fill="#cfd6da"/><rect x="320" y="50" width="800" height="750"/><rect x="1120" y="50" width="800" height="750"/><rect x="1920" y="50" width="460" height="750"/>
+      <rect x="0" y="1460" width="1030" height="850"/><rect x="1030" y="1460" width="900" height="850"/><rect x="1930" y="1460" width="450" height="850"/>
+      <rect x="2380" y="0" width="20" height="2460" fill="#cfd6da"/><rect x="2400" y="0" width="600" height="2460" fill="#e3ecef"/><rect x="3000" y="0" width="20" height="2460" fill="#cfd6da"/>
+    </g>
+    <rect x="2400" y="0" width="600" height="2460" fill="none" stroke="#c2410c" stroke-width="22"/>
+    <g font-size="90" text-anchor="middle" fill="#1b2427"><text x="720" y="450">800</text><text x="1520" y="450">800</text><text x="2150" y="450">460</text>
+      <text x="515" y="1900">코너장</text><text x="1480" y="1900">싱크장</text><text x="2155" y="1900">450</text></g>
+    <text x="2700" y="1150" font-size="100" font-weight="700" text-anchor="middle" fill="#c2410c">가전장</text>
+    <text x="2700" y="1270" font-size="72" text-anchor="middle" fill="#c2410c">바닥~천장</text>
+    <text x="1300" y="1080" font-size="80" font-weight="700" text-anchor="middle" fill="#1d5c74">상부 목록은 여기(2380)서 끝</text>
+    <text x="1300" y="1190" font-size="72" text-anchor="middle" fill="#1d5c74">가전장 위는 상부 목록에 안 적어요</text>
+  </svg>
+  <figcaption>B벽 정면. 가전장(키큰장)은 하부 목록에만 적고, 상부 목록은 그 앞에서 끝나요.</figcaption>
+  </figure>
+  <div class="yes">혹시 키큰장 위 칸까지 상부 목록에 적어 와도, 키큰장 자리와 딱 맞으면 프로그램이 알아서 키큰장에 합쳐요. <b>일부만 걸치면 경고</b>가 떠요 — 이때는 키큰장 옆 EP · 휠라가 빠졌는지 확인하세요.</div>
+</section>
+
+<section id="width">
+  <h2><span class="n">5</span>장 폭(칸)과 문짝 크기는 달라요</h2>
+  <p>목록에 적는 숫자는 <b>장이 차지하는 칸</b>이에요. 실제 문짝은 틈만큼 공제해서 프로그램이 계산해요.</p>
+  <table>
+    <tr><th>양식에 적는 것 (칸)</th><th>문짝 오더에 나오는 것</th></tr>
+    <tr><td>800 문 2짝 (상부)</td><td class="big">396 × 795 · 2장</td></tr>
+    <tr><td>300 문 1짝 (상부)</td><td class="big">296 × 795</td></tr>
+    <tr><td>900 싱크장 (하부, 문 2짝)</td><td class="big">446 × 610 · 2장</td></tr>
+    <tr><td>600 쿡탑장 (서랍 2단)</td><td class="big">596 × 290 · 2개</td></tr>
+  </table>
+  <div class="no"><b>문짝 크기를 계산해서 적지 마세요.</b> 396을 적으면 장이 396짜리로 그려져요. 문 2짝인데 560보다 작게 적으면 양식이 경고해요.</div>
+  <p>특별히 문 크기를 바꿔야 하면, 장 줄의 <b>"문 크기만 바꾸기"</b>에서 고치세요. 3D와 도면은 적은 장 크기 그대로고 문짝만 바뀌어요.</p>
+</section>
+
+<section id="height">
+  <h2><span class="n">6</span>문 높이: 상부 795 · 하부 610</h2>
+  <ul>
+    <li>양식의 <b>"문짝 높이 · 깊이"</b>에는 문짝 높이만 적어요. 기본값 <b>상부장 문 795, 하부장 문 610</b>이 이미 들어 있어요.</li>
+    <li>현장이 다를 때만 바꾸세요. 장 높이, 찬넬, 상판 두께는 계산하지 않아도 돼요 — 프로그램이 문 높이에서 거꾸로 맞춰요.</li>
+    <li>걸레받이 · 몰딩은 현장에서 잰 값으로 적어 주세요.</li>
+  </ul>
+</section>
+
+<section id="ep">
+  <h2><span class="n">7</span>EP · 휠라 · 깊이(D)</h2>
+  <ul>
+    <li><b>EP(마감판) · 휠라도 목록에 한 칸</b>으로 적어요. 예: 20 EP (마감판). 빠지면 전체 길이가 안 맞아요.</li>
+    <li>키큰장 양옆 EP, 벽 끝 EP를 빠뜨리기 쉬워요.</li>
+    <li><b>D는 깊이</b>예요. 보통 상부장 300이면 비워 두고, 다를 때만 적어요. 예: 가스관이 지나는 상부장 D210, 상부 끝 EP D320.</li>
+  </ul>
+</section>
+
+<section id="send">
+  <h2><span class="n">8</span>보내기 · 다시 보내기</h2>
+  <ol>
+    <li>다 쓰면 아래 <b>보낼 내용 만들기</b> → <b>마지막 확인</b>(그림 · 숫자 확인, 체크, 이름)을 해요.</li>
+    <li>복사된 내용을 카톡 대화방에 그대로 붙여넣어요. <b>맨 아래 #DATA 줄을 지우지 마세요</b> — 도면은 이 줄로 만들어져요.</li>
+    <li>손스케치 사진은 따로 보내주세요.</li>
+    <li>고칠 게 생기면 같은 양식에서 고쳐서 다시 보내면 <b>"수정본 2, 3…"</b>이 붙어요. 마지막 수정본으로 그려요.</li>
+  </ol>
+  <div class="no"><b>메모는 참고용이에요.</b> 메모에 "코너장 1030"이라고 써도 도면에는 안 나와요. 장 종류 · 폭은 꼭 목록에서 골라 주세요.</div>
+</section>
+
+<section id="check">
+  <h2><span class="n">9</span>보내기 전 자주 하는 실수</h2>
+  <ul class="check">
+    <li>벽마다 <b>정면에서 보고 왼쪽부터</b> 적었다</li>
+    <li>B벽 <b>길이</b>를 적었다 (비우면 일자로 나올 수 있어요)</li>
+    <li>B벽 하부 첫 칸에 <b>코너장 전체 폭</b>을 적었다</li>
+    <li>B벽 상부는 <b>코너에서 300 다음부터</b> 쟀다</li>
+    <li>키큰장(냉장고장 · 가전장)은 <b>하부 목록에만</b> 적었다</li>
+    <li>EP · 휠라를 목록에 한 칸씩 넣었다</li>
+    <li>폭은 <b>장 폭(칸)</b>으로 적었다, 문짝 크기가 아니다</li>
+    <li>문 높이가 795 · 610이 아니면 바꿨다</li>
+    <li>도면에 나와야 할 건 메모가 아니라 목록 · 선택지로 골랐다</li>
+  </ul>
+  <a class="top" href="#top">↑ 맨 위로</a>
+</section>
+</div>
+</body>
+</html>
