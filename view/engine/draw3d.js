@@ -225,12 +225,16 @@ KD.view3d=function(host){
         const p=W3(r,u,v,z); m.position.copy(p); m.lookAt(p.clone().add(nrm(r))); if(o.rot) m.rotateZ(o.rot); m.renderOrder=5; m.userData.txt=1; G.add(m); return m; };
       const ln=(pts)=>dimLine(pts,dimMat);
       // 벽을 따라가는 치수 줄. 'air' = 벽 앞 공중(상부 위), 'floor' = 바닥 위
-      const chain=(r,us,v,z,mode,ext,ov)=>{ us=[...new Set(us.map(Math.round))].sort((a,b)=>a-b); if(us.length<2) return;
-        ln([W3(r,us[0],v,z),W3(r,us[us.length-1],v,z)]);
-        for(const u of us){ if(mode==='air') ln([W3(r,u,v,ext),W3(r,u,v,z+40)]); else ln([W3(r,u,ext,z),W3(r,u,v+40,z)]);
+      // blk = 첫 벽 바닥 치수 구역(장 + 치수 줄). 다른 벽의 바닥 치수는 그 안에 선 · 숫자를 그리지 않는다 → 코너에서 숫자가 겹치지 않게 (2026-12-01)
+      const inBlk=(r,u,v,blk)=>{ if(!blk) return false; const q=KD.L2W(r,u,v); return q[0]>blk.x&&q[0]<blk.x+blk.w&&q[1]>blk.y&&q[1]<blk.y+blk.h; };
+      const chain=(r,us,v,z,mode,ext,ov,blk)=>{ us=[...new Set(us.map(Math.round))].sort((a,b)=>a-b); if(us.length<2) return;
+        { let a=null; for(let u=us[0];u<=us[us.length-1]+5;u+=10){ const uu=Math.min(u,us[us.length-1]), out=!inBlk(r,uu,v,blk);
+            if(out&&a===null) a=uu; if((!out||uu===us[us.length-1])&&a!==null){ if(uu>a) ln([W3(r,a,v,z),W3(r,uu,v,z)]); a=null; } if(uu===us[us.length-1]) break; } }
+        for(const u of us){ if(inBlk(r,u,v,blk)) continue; if(mode==='air') ln([W3(r,u,v,ext),W3(r,u,v,z+40)]); else ln([W3(r,u,ext,z),W3(r,u,v+40,z)]);
           ln(mode==='air'?[W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]:[W3(r,u-22,v-22,z),W3(r,u+22,v+22,z)]); }
-        let s=0; for(let i=0;i<us.length-1;i++){ const w=us[i+1]-us[i], o=ov&&ov.get(us[i]+'-'+us[i+1]), t=o?o.t:String(w), sm=w<170&&!o, lift=sm&&(s++%2)?95:0;
-          ftext(r,t,(us[i]+us[i+1])/2,v+(mode==='floor'?4:2),z+48+lift+(sm?0:6),o&&o.small?50:sm?55:72,o&&o.c?{c:o.c}:{}); } };
+        let s=0; for(let i=0;i<us.length-1;i++){ const w=us[i+1]-us[i], o=ov&&ov.get(us[i]+'-'+us[i+1]), t=o?o.t:String(w), sm=w<170&&!o, lift=sm&&(s++%2)?95:0, um=(us[i]+us[i+1])/2;
+          if(inBlk(r,um,v,blk)||!t) continue;
+          ftext(r,t,um,v+(mode==='floor'?4:2),z+48+lift+(sm?0:6),o&&o.small?50:sm?55:72,o&&o.c?{c:o.c}:{}); } };
       // 코너장: 옆 벽에 가려 칸 숫자(1030 등)가 안 보이므로, 보이는 문 자리를 따로 끊고 실제 문짝 가로(오더 값)를 적는다
       const ord=KD.doorOrder?KD.doorOrder(job,st):null;
       const corners=(r,layers)=>{ const pts=[], ov=new Map();
@@ -239,7 +243,7 @@ KD.view3d=function(host){
           const a=Math.round(p.u0), b=Math.round(p.u1), d0=Math.round(Math.min(...fd.map(x=>x.u0))), d1=Math.round(Math.max(...fd.map(x=>x.u1)));
           const ws=ord?[...new Set(ord.rows.filter(d=>d.p===p).map(d=>KD.fmtmm(d.W)))]:[];
           pts.push(d0,d1); ov.set(d0+'-'+d1,{t:ws.length?`문 ${ws.join(' + ')}`:String(d1-d0),c:'#9a3412'});
-          if(d0>a) ov.set(a+'-'+d0,{t:'가림',small:1,c:'#8a9296'}); if(d1<b) ov.set(d1+'-'+b,{t:'가림',small:1,c:'#8a9296'}); }
+          if(d0>a) ov.set(a+'-'+d0,{t:''}); if(d1<b) ov.set(d1+'-'+b,{t:''}); /* 가린 부분은 숫자 없이 */ }
         return {pts,ov}; };
       let r0=null, f0=0;
       for(const r of job.runs){ let front=0; const [a1,a2]=r.range||[0,r.len];
@@ -260,8 +264,9 @@ KD.view3d=function(host){
         const hasUp=r.placed.some(p=>p.layer==='upper'), upF=S.upD+S.door+40;
         const cu=corners(r,['upper']), cb=corners(r,['base']);
         if(hasUp) chain(r,[...r.upperPts,...r.placed.filter(p=>p.layer==='tall').flatMap(p=>[p.u0,p.u1]),...cu.pts],upF,S.ceil+110,'air',S.upZ1,cu.ov);
-        chain(r,[...r.basePts,a2,...cb.pts],front+170,2,'floor',front,cb.ov);
-        chain(r,[0,r.len],front+430,2,'floor',front+170);
+        const blk=r0?(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))(KD.rectW(r0,(r0.range||[0])[0]-50,(r0.range||[0,r0.len])[1]+50,-150,f0+520)):null;
+        chain(r,[...r.basePts,a2,...cb.pts],front+170,2,'floor',front,cb.ov,blk);
+        chain(r,[0,r.len],front+430,2,'floor',front+170,null,blk);
         if(!r0){ r0=r; f0=front; } }
       // 높이: 첫 벽 왼쪽 끝 바깥에 세로 치수 (입면도 오른쪽 치수와 같은 숫자)
       // 문짝 높이로 끊는다: 걸레받이 / 하부 문(610) / 찬넬 + 상판 / 상판 위 / 상부 문(795, 장 아래로 내려옴) / 몰딩
