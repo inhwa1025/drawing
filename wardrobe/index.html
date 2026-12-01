@@ -151,7 +151,7 @@ a.cat{text-decoration:none}
  * 업자 피드백으로 가장 자주 바뀌는 파일. 새 색상/상판/가전/모듈 종류는 여기에 추가한다.
  * 양식(kitchen-form.html)의 선택지 이름과 글자 하나까지 같아야 연결된다. */
 (function(KD){
-KD.VERSION='0.18';
+KD.VERSION='0.19';
 
 /* 업자 기본 치수. 양식의 '기본 높이 · 깊이'가 있으면 그 값이 우선 */
 KD.DEFAULT_STD = {baseH:850, toe:100, upH:750, mold:60, ctrD:600, upD:300, ceil:2300};
@@ -437,20 +437,33 @@ WR.plan=function(job,st){
 /* ---------- 3D (three r128) ---------- */
 WR.view3d=function(el){
   const T=window.THREE; if(!T) return null;
-  const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); r.outputEncoding=T.sRGBEncoding; r.shadowMap.enabled=true;
+  const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); r.outputEncoding=T.sRGBEncoding;
+  r.toneMapping=T.ACESFilmicToneMapping; r.toneMappingExposure=.9; r.shadowMap.enabled=true; r.shadowMap.type=T.PCFShadowMap;
   el.appendChild(r.domElement);
-  const scene=new T.Scene(); scene.background=new T.Color(0xdfe4e5);
-  const cam=new T.PerspectiveCamera(40,1,10,40000), ctl=new T.OrbitControls(cam,r.domElement); ctl.enableDamping=true;
-  scene.add(new T.HemisphereLight(0xffffff,0xb8b2a8,.75)); const sun=new T.DirectionalLight(0xffffff,.55); sun.position.set(1500,3500,4000); sun.castShadow=true; scene.add(sun);
+  /* 2026-12-01 실사 느낌 (주방 3D와 같은 방향): 실내 반사, 부드러운 그림자, 나무 바닥, 테두리선 없음 */
+  const scene=new T.Scene(); scene.background=new T.Color(0xe9e6e1);
+  { const pm=new T.PMREMGenerator(r), env=new T.Scene(); env.add(new T.Mesh(new T.BoxGeometry(12,6,12),new T.MeshBasicMaterial({color:0x55524d,side:T.BackSide})));
+    for(const [x,y,z,w,h,k] of [[0,2.95,0,5,3.5,2.6],[5.9,1.6,0,3,2.2,1.2],[-5.9,1.8,2,3,2,.9],[0,1.5,5.9,4.5,2.2,1.3]]){ const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(k,k*.98,k*.94),side:T.DoubleSide})); m.position.set(x,y,z); m.lookAt(0,1,0); env.add(m); }
+    scene.environment=pm.fromScene(env,.04).texture; }
+  const cam=new T.PerspectiveCamera(40,1,10,40000), ctl=new T.OrbitControls(cam,r.domElement); ctl.enableDamping=true; ctl.maxPolarAngle=Math.PI*.49;
+  scene.add(new T.HemisphereLight(0xfffaf2,0x8a7a66,.3)); const sun=new T.DirectionalLight(0xfff4e6,.85); sun.position.set(1200,5200,3800); sun.castShadow=true; scene.add(sun);
+  sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-4000,right:4000,top:4000,bottom:-4000,near:100,far:14000}); sun.shadow.bias=-.0005; sun.shadow.radius=5;
   let grp=null, doors=[], open=false, job=null;
   const col=h=>new T.Color(h).convertSRGBToLinear();
-  const mat=(h,o={})=>new T.MeshStandardMaterial({color:col(h),roughness:o.r??.7,metalness:o.m??0});
-  const box=(w,h,d,m,x,y,z,g)=>{ const b=new T.Mesh(new T.BoxGeometry(w,h,d),m); b.position.set(x,y,z); b.castShadow=b.receiveShadow=true; (g||grp).add(b);
-    const e=new T.LineSegments(new T.EdgesGeometry(b.geometry),new T.LineBasicMaterial({color:0x5b6366,transparent:true,opacity:.35})); b.add(e); return b; };
+  const mat=(h,o={})=>new T.MeshPhysicalMaterial({color:col(h),roughness:o.r??.7,metalness:o.m??0,clearcoat:o.cc||0,clearcoatRoughness:.05});
+  // 원목 마루 (1200 × 200). 텍스처 한 장 = 2400 × 1200mm
+  const wood=(()=>{ const c=document.createElement('canvas'); c.width=1024; c.height=512; const g=c.getContext('2d'); let s=7; const rn=()=>(s=(s*16807)%2147483647)/2147483647, ph=512/6;
+    for(let i=0;i<6;i++){ const off=(i%2?.5:0)+rn()*.3; for(let k=-1;k<3;k++){ const x0=(k+off)*512, l=41+rn()*6, hue=28+rn()*4; g.fillStyle=`hsl(${hue},30%,${l}%)`; g.fillRect(x0,i*ph,512,ph);
+      for(let n=0;n<26;n++){ g.strokeStyle=`hsla(${hue-4},40%,${l-10-rn()*8}%,${.15+rn()*.2})`; g.lineWidth=.6+rn()*1.4; const y=i*ph+rn()*ph; g.beginPath(); g.moveTo(x0,y); g.bezierCurveTo(x0+150,y+(rn()-.5)*8,x0+360,y+(rn()-.5)*8,x0+512,y); g.stroke(); }
+      g.fillStyle='rgba(60,40,25,.35)'; g.fillRect(x0,i*ph,1.2,ph); } g.fillStyle='rgba(60,40,25,.3)'; g.fillRect(0,i*ph,1024,1.2); }
+    const t=new T.CanvasTexture(c); t.encoding=T.sRGBEncoding; t.wrapS=t.wrapT=T.RepeatWrapping; t.anisotropy=8; return t; })();
+  const box=(w,h,d,m,x,y,z,g)=>{ const b=new T.Mesh(new T.BoxGeometry(w,h,d),m); b.position.set(x,y,z); b.castShadow=b.receiveShadow=true; (g||grp).add(b); return b; };
   function build(j,st){ job=j; if(grp) scene.remove(grp); grp=new T.Group(); scene.add(grp); doors=[];
-    const F=KD.FIN[st.door], dm=mat(F.color,{r:F.rough??.5}), bm=mat(WR.BODY[st.body].color), wall=mat('#ecebe6',{r:.95}), floor=mat('#d9c9ad',{r:.85});
+    const F=KD.FIN[st.door], dm=mat(F.color,{r:F.rough??.5,cc:F.cc}), bm=mat(WR.BODY[st.body].color,{r:.55}), wall=mat('#efece6',{r:.95});
     const W=j.W, H=j.H, D=j.D, z0=j.base, bh=j.bodyH, cx=W/2;
-    box(W+1600,10,D+2600,floor,cx,-5,(D+2600)/2-200);
+    const fw=W+1600, fd=D+2600, ft=wood.clone(); ft.needsUpdate=true; ft.repeat.set(fw/2400,fd/1200);
+    box(fw,10,fd,new T.MeshStandardMaterial({map:ft,roughness:.45}),cx,-5,fd/2-200);
+    { const cm=mat('#f7f6f2',{r:1}); cm.emissive=new T.Color(0x8d8a86); const cl=new T.Mesh(new T.PlaneGeometry(fw,D+300),cm); cl.rotation.x=Math.PI/2; cl.position.set(cx,H+1,(D+300)/2); grp.add(cl); } // 천장 (아래에서만 보임)
     box(W+1600,H,20,wall,cx,H/2,-10); box(20,H,D+300,wall,-10,H/2,(D+300)/2); box(20,H,D+300,wall,W+10,H/2,(D+300)/2);
     if(j.top) box(W,j.top,D,dm,cx,H-j.top/2,D/2+10);
     if(j.base) box(W,j.base,D-40,mat(lum(F.color)<110?'#2a2d2f':'#cfd1cf'),cx,j.base/2,(D-40)/2);

@@ -158,7 +158,7 @@ KD.draw2d=function(job,st){
     return `<svg viewBox="${x0} ${y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#fbfaf6"/>${defs(st)}${head}${s}${nb.svg(y0+H-230-nb.h)}${footer(job,st,x0+80,y0+H-230,W-160)}</svg>`;
   }
 
-  function elev(id){
+  function elevBody(id){
     const r=runOf(id), H=S.ceil, Y=z=>H-z, [r0,r1]=r.range; let s='';
     // 손잡이 (3D와 같은 규칙): 찬넬 = 진한 홈, 바 = 금속 막대
     const handle2d=(p,f,q)=>{ const Hd=st.handle||'channel'; if(Hd==='none'||!['door','drawer','lift'].includes(f.k)) return;
@@ -233,9 +233,16 @@ KD.draw2d=function(job,st){
     s+=chainH([0,r.len],H+560,H+260);
     const zs=[0,S.toe]; if(has('base')) zs.push(S.baseZ1,S.baseH); if(has('upper')) zs.push(S.upZ0,S.upZ1); if(has('tall')) zs.push(S.upZ1); if(r.molding.length) zs.push(H);
     const vx=r1+300; s+=chainV(zs.map(Y),vx,r1)+chainV([Y(0),Y(H)],vx+300,vx);
-    const x0=r0-350, y0=-900, W=(r1-r0)+1150, nb=notesBox(job,st,x0+50,W-100), HH=H+1750+nb.h;
+    const x0=r0-350, W=(r1-r0)+1150;
     const head=`<text class="ttl" x="${x0+50}" y="-700">${r.name} 입면도</text><text class="ttl2" x="${x0+560}" y="-700">${esc(r.desc)} · 정면에서 본 모습</text>`;
-    return `<svg viewBox="${x0} ${y0} ${W} ${HH}" xmlns="http://www.w3.org/2000/svg"><rect x="${x0}" y="${y0}" width="${W}" height="${HH}" fill="#fbfaf6"/>${defs(st)}${head}${s}${nb.svg(y0+HH-200-nb.h)}${footer(job,st,x0+50,y0+HH-200,W-100)}</svg>`;
+    return {s:head+s,x0,W,h:H+1550};
+  }
+  /* 한 면, 또는 id 없이 부르면 모든 면을 한 장에 위아래로 */
+  function elev(id){
+    const bs=(id?[id]:job.runs.map(r=>r.id)).map(elevBody), W=Math.max(...bs.map(b=>b.W));
+    let y=0, s=''; bs.forEach((b,i)=>{ if(i) y+=150; s+=`<g transform="translate(${-b.x0} ${y+900})">${b.s}</g>`; y+=b.h; });
+    const nb=notesBox(job,st,50,W-100), HH=y+200+nb.h;
+    return `<svg${bs.length>1?" data-stack":""} viewBox="0 0 ${W} ${HH}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${HH}" fill="#fbfaf6"/>${defs(st)}${s}${nb.svg(HH-200-nb.h)}${footer(job,st,50,HH-200,W-100)}</svg>`;
   }
   return {plan,elev};
 };

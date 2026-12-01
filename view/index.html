@@ -38,6 +38,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
 .hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--muted);background:var(--panel);padding:3px 8px;border-radius:3px;opacity:.9}
 #sheet{background:var(--paper);overflow:auto}
 #sheet svg{display:block;width:100%;height:100%}
+#sheet svg[data-stack]{height:auto} /* 여러 면 입면도는 세로로 이어서 스크롤 */
 #sheet.order{height:auto;max-height:none;background:var(--bg);padding:12px 0}
 #sheet.order .oui-page svg{height:auto}
 .obar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:10px}
@@ -129,14 +130,14 @@ let job=null, st=null, st0=null, view='3d', v3=null, src=null, oui=null;
 function showEmpty(t){ $('main').hidden=true; $('empty').hidden=false; $('empty').textContent=t; }
 
 function renderTabs(){
-  const tabs=[['3d','3D'],['plan','평면도'],...job.runs.map(r=>[r.id,`${r.id}면`]),...(KD.doorOrder?[['order','문짝 오더']]:[])];
+  const tabs=[['3d','3D'],['plan','평면도'],['elev','입면도'],...(KD.doorOrder?[['order','문짝 오더']]:[])];
   $('tabs').innerHTML=tabs.map(([k,l])=>`<button class="tab" role="tab" type="button" data-v="${k}" aria-selected="${k===view}">${l}</button>`).join('');
 }
 $('tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return; view=b.dataset.v; renderTabs(); showView(); });
 function showView(){ $('v3d').hidden=view!=='3d'; $('sheet').hidden=view==='3d'; $('sheet').classList.toggle('order',view==='order');
   if(view==='order'){ $('sheet').innerHTML='<div id="oui"></div><div class="obar"><span id="omsg2">고친 크기와 확인 기록은 이 주소에 같이 저장돼요. 확인한 뒤 <b>주소 복사</b>로 보내 주세요.</span><button class="btn" type="button" id="olink">주소 복사</button></div>';
     oui=KD.orderUI($('oui'),{job,st,S:src,onChange:saveHash,allowConfirm:true}); $('olink').onclick=copyLink; return; }
-  oui=null; if(view!=='3d'){ const d=KD.draw2d(job,st); $('sheet').innerHTML=view==='plan'?d.plan():d.elev(view); } }
+  oui=null; if(view!=='3d'){ const d=KD.draw2d(job,st); $('sheet').innerHTML=view==='plan'?d.plan():d.elev(view==='elev'?null:view); } }
 /* 고친 문 크기는 주소(#z=)에 다시 넣는다. 서버에 저장하지 않는다 */
 let hashT; function saveHash(){ clearTimeout(hashT); hashT=setTimeout(async()=>{ try{ history.replaceState(null,'','#'+await KD.encodeShare(src,st)); }catch(e){ console.warn(e); } },400); }
 async function copyLink(){ const m=$('omsg2'); try{ const url=location.href.split('#')[0]+'#'+await KD.encodeShare(src,st); await navigator.clipboard.writeText(url); m.textContent='주소를 복사했어요. 카톡에 붙여넣으세요.'; }catch(e){ m.textContent='복사가 안 돼요. 주소창의 주소를 길게 눌러 복사해 주세요.'; } }
