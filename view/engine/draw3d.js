@@ -68,16 +68,8 @@ KD.view3d=function(host){
   PL.upC=PL.up; PL.lowC=PL.low;
   let plain=false, camMode=false, saved=null;
   const G=new THREE.Group(); scene.add(G); let ctrMeshes=[], fitted=false;
-  /* 치수 글자 (항상 카메라를 향함, 가려지지 않게 맨 위에 그림) */
-  function tag(lines,pos,o={}){ const fs=56, pad=18, c=document.createElement('canvas'), g=c.getContext('2d'), F="'Malgun Gothic','Apple SD Gothic Neo',sans-serif";
-    g.font=`700 ${fs}px ${F}`; const w=Math.ceil(Math.max(...lines.map((t,i)=>{ g.font=`${i?500:700} ${i?fs*.78:fs}px ${F}`; return g.measureText(t).width; })))+pad*2, h=Math.round(lines.length*fs*1.12+pad*1.6);
-    c.width=w; c.height=h; g.fillStyle=o.bg||'rgba(255,255,255,.93)'; g.strokeStyle=o.line||'#2f6f8f'; g.lineWidth=4;
-    g.beginPath(); g.roundRect?g.roundRect(2,2,w-4,h-4,14):g.rect(2,2,w-4,h-4); g.fill(); g.stroke();
-    g.textAlign='center'; g.textBaseline='middle'; lines.forEach((t,i)=>{ g.fillStyle=i?'#4a5457':(o.ink||'#12303d'); g.font=`${i?500:700} ${i?fs*.78:fs}px ${F}`; g.fillText(t,w/2,pad*.8+fs*1.12*(i+.5)); });
-    const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=4;
-    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true})); const k=(o.size||1)*.075/fs; s.scale.set(w*k,h*k,1); s.position.copy(pos); s.renderOrder=10; G.add(s); return s; }
   function dimLine(pts,mat){ const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat); l.renderOrder=9; G.add(l); return l; }
-  const dimMat=new THREE.LineBasicMaterial({color:0x2f6f8f,depthTest:false});
+  const dimMat=new THREE.LineBasicMaterial({color:0x1d5c74});
   const ro=new ResizeObserver(()=>{ const w=host.clientWidth,h=host.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); });
   ro.observe(host);
   let active=true; (function loop(){ if(active&&host.offsetParent!==null){ controls.update(); renderer.render(scene,camera); } requestAnimationFrame(loop); })();
@@ -85,7 +77,7 @@ KD.view3d=function(host){
   function build(job,st,opt){
     if(opt&&'plain' in opt) plain=!!opt.plain;
     const mats=plain?PL:MATS;
-    for(const c of [...G.children]){ G.remove(c); c.geometry&&c.geometry.dispose(); if(c.isSprite){ c.material.map.dispose(); c.material.dispose(); } }
+    for(const c of [...G.children]){ G.remove(c); c.geometry&&c.geometry.dispose(); if(c.userData.txt){ c.material.map.dispose(); c.material.dispose(); } }
     ctrMeshes=[]; const S=job.STD, F=KD.FIXED;
     const box=(x0,x1,y0,y1,z0,z1,mat,sh=true)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(Math.max(1,x1-x0)/1e3,Math.max(1,z1-z0)/1e3,Math.max(1,y1-y0)/1e3),mat);
       m.position.set((x0+x1)/2e3,(z0+z1)/2e3,(y0+y1)/2e3); m.castShadow=sh; m.receiveShadow=true; G.add(m); return m; };
@@ -217,28 +209,47 @@ KD.view3d=function(host){
       const v=add(new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.06,24),mats.white)); v.rotation.x=Math.PI/2; v.position.copy(W3(r,gs.u,50,gs.z));
       if(gs.pipe){ const p=add(new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,(S.ceil-gs.z)/1e3,12),mats.gas)); p.position.copy(W3(r,gs.u,25,(S.ceil+gs.z)/2)); }
       add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([W3(r,gs.u,50,gs.z-40),W3(r,gs.u,55,S.baseH+50),W3(r,gs.u,60,S.baseH+2)]),16,.008,8),mats.toe)); }
-    if(plain){ /* 3D 오더: 장마다 이름 · 가로 × 세로, 벽 전체 길이, 높이 구성 */
-      const sh=KD.slotHeights(S), zMid={base:(S.toe+S.baseZ1)/2, upper:(S.upZ0+S.upZ1)/2, tall:1300}, zLow={base:S.toe+90, upper:S.upZ0+90, tall:S.toe+90};
-      for(const r of job.runs){ let front=0;
+    if(plain){ /* 3D 오더 (2026-12-01): 평면 · 입면도처럼 치수선 + 숫자만 깔끔하게. 장 이름은 문 앞면에 작게 */
+      const nrm=r=>{ const a=W3(r,0,0,0), c=W3(r,0,1000,0); return c.sub(a).normalize(); };
+      // 벽과 나란히 선 글자판 (밖을 향함). h = 글자 높이 mm, rot = 세로 글자
+      const ftext=(r,t,u,v,z,h,o={})=>{ const fs=96, c=document.createElement('canvas'), g=c.getContext('2d'), F=`${o.w||600} ${fs}px 'Malgun Gothic','Apple SD Gothic Neo',sans-serif`;
+        g.font=F; const tw=Math.ceil(g.measureText(t).width)+24; c.width=tw; c.height=Math.round(fs*1.3); g.font=F; g.textAlign='center'; g.textBaseline='middle';
+        g.lineJoin='round'; g.lineWidth=16; g.strokeStyle='rgba(255,255,255,.92)'; g.strokeText(t,tw/2,c.height/2); g.fillStyle=o.c||'#1d3a46'; g.fillText(t,tw/2,c.height/2);
+        const tex=new THREE.CanvasTexture(c); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=8; const k=h/fs/1e3;
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(tw*k,c.height*k),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}));
+        const p=W3(r,u,v,z); m.position.copy(p); m.lookAt(p.clone().add(nrm(r))); if(o.rot) m.rotateZ(o.rot); m.renderOrder=5; m.userData.txt=1; G.add(m); return m; };
+      const ln=(pts)=>dimLine(pts,dimMat);
+      // 벽을 따라가는 치수 줄. 'air' = 벽 앞 공중(상부 위), 'floor' = 바닥 위
+      const chain=(r,us,v,z,mode,ext)=>{ us=[...new Set(us.map(Math.round))].sort((a,b)=>a-b); if(us.length<2) return;
+        ln([W3(r,us[0],v,z),W3(r,us[us.length-1],v,z)]);
+        for(const u of us){ if(mode==='air') ln([W3(r,u,v,ext),W3(r,u,v,z+40)]); else ln([W3(r,u,ext,z),W3(r,u,v+40,z)]);
+          ln(mode==='air'?[W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]:[W3(r,u-22,v-22,z),W3(r,u+22,v+22,z)]); }
+        let s=0; for(let i=0;i<us.length-1;i++){ const w=us[i+1]-us[i], sm=w<170, lift=sm&&(s++%2)?95:0;
+          ftext(r,String(w),(us[i]+us[i+1])/2,v+(mode==='floor'?4:2),z+48+lift+(sm?0:6),sm?55:72); } };
+      let r0=null, f0=0;
+      for(const r of job.runs){ let front=0; const [a1,a2]=r.range||[0,r.len];
         for(const p of r.placed){ if(p.type==='gap') continue; const vf=p.v0+p.d+S.door, L=p.layer||'base';
-          // 코너장은 막힌 쪽 말고 문이 보이는 쪽 가운데에 (옆 벽 글자와 안 겹치게)
-          const fd=KD.fronts(job,p,st.hood).filter(x=>x.k!=='blind'), blind=KD.fronts(job,p,st.hood).some(x=>x.k==='blind'), u=blind&&fd.length?(Math.min(...fd.map(x=>x.u0))+Math.max(...fd.map(x=>x.u1)))/2:(p.u0+p.u1)/2;
           if(L!=='upper') front=Math.max(front,p.fridge?p.v0+p.fridge.d:vf);
-          const name=p.type==='hood'?KD.HOOD_NAME[st.hood]:String(p.label||'').replace(/ \(.*\)/,'');
-          if(p.type==='ep'||p.type==='filler'){ tag([`${name.replace(/ ?\(.*$/,'')} ${p.w}`],W3(r,u,vf+60,zLow[L]),{size:.7,line:'#7a8a92'}); continue; }
-          const sz=Math.max(.75,Math.min(1.1,p.w/450)), H=p.fridge?null:sh[L]?.h;
-          tag([H?`${p.w} × ${Math.round(H)}`:`${p.w}`, name+(p.d!==p.defD?` · D${p.d}`:'')],W3(r,u,vf+60,p.fridge?1200:zMid[L]),{size:sz}); }
-        // 벽 전체 길이 (바닥 앞쪽)
-        const v=front+300, z=8, a=W3(r,0,v,z), b2=W3(r,r.len,v,z);
-        dimLine([a,b2],dimMat); for(const q of [0,r.len]) dimLine([W3(r,q,v,z),W3(r,q,v,z+160)],dimMat);
-        tag([`${r.id}면 전체 ${r.len}`],W3(r,r.len/2,v,90),{size:.9,bg:'#eaf3f7'}); }
-      // 높이 구성: 첫 벽 왼쪽 끝 앞
-      const RR=KD.rulesFor?KD.rulesFor(S):null, dH=RR?{base:Math.round(sh.base.h-RR.base.top-RR.base.bottom),upper:Math.round(sh.upper.h-RR.upper.top-RR.upper.bottom)}:{};
-      const r=job.runs[0], u=-140, v=S.ctrD+120, ticks=[0,S.toe,S.baseH,S.upZ0,S.upZ1,S.ceil];
-      dimLine([W3(r,u,v,0),W3(r,u,v,S.ceil)],dimMat); for(const z of ticks) dimLine([W3(r,u-50,v,z),W3(r,u+50,v,z)],dimMat);
-      const seg=[[0,S.toe,`걸레받이 ${S.toe}`],[S.toe,S.baseZ1,`하부장 ${Math.round(sh.base.h)}${dH.base?` · 문 ${dH.base}`:''}`],[S.baseZ1,S.baseH,`상판 ${S.ctrT}`],[S.baseH,S.upZ0,`상판 위 ${Math.round(S.upZ0-S.baseH)}`],[S.upZ0,S.upZ1,`상부장 ${S.upH}${dH.upper?` · 문 ${dH.upper}`:''}`],[S.upZ1,S.ceil,`몰딩 ${S.mold}`]];
-      for(const [z0,z1,t] of seg) if(z1-z0>0) tag([t],W3(r,u-260,v,(z0+z1)/2),{size:.6});
-      tag([`천장 ${S.ceil}`],W3(r,u-260,v,S.ceil+90),{size:.7,bg:'#eaf3f7'}); }
+          if(p.type==='ep'||p.type==='filler') continue;
+          // 장 이름: 문 앞면 가운데 (코너장은 문이 보이는 쪽 가운데)
+          const all=KD.fronts(job,p,st.hood), fd=all.filter(x=>x.k!=='blind'), u=all.some(x=>x.k==='blind')&&fd.length?(Math.min(...fd.map(x=>x.u0))+Math.max(...fd.map(x=>x.u1)))/2:(p.u0+p.u1)/2;
+          const name=p.fridge?'냉장고 자리':p.type==='hood'?KD.HOOD_NAME[st.hood]:String(p.label||'').replace(/ \(.*\)/,'');
+          const z=p.fridge?1300:L==='upper'?(S.upZ0+S.upZ1)/2:L==='tall'?1300:(S.toe+S.baseZ1)/2;
+          ftext(r,name+(p.d!==p.defD?` · D${p.d}`:''),u,(p.fridge?p.v0+p.fridge.d:vf)+3,z,Math.min(66,p.w/4.5),{c:'#2f3d42',w:600}); }
+        // 상부: 상부장 위 공중 / 하부 · 전체: 바닥 앞쪽 (입면도와 같은 숫자)
+        const hasUp=r.placed.some(p=>p.layer==='upper'), upF=S.upD+S.door+40;
+        if(hasUp) chain(r,[...r.upperPts,...r.placed.filter(p=>p.layer==='tall').flatMap(p=>[p.u0,p.u1])],upF,S.ceil+110,'air',S.upZ1);
+        chain(r,[...r.basePts,a2],front+170,2,'floor',front);
+        chain(r,[0,r.len],front+430,2,'floor',front+170);
+        if(!r0){ r0=r; f0=front; } }
+      // 높이: 첫 벽 왼쪽 끝 바깥에 세로 치수 (입면도 오른쪽 치수와 같은 숫자)
+      if(r0){ const r=r0, u=(r0.range?r0.range[0]:0)-260, v=Math.min(f0,S.ctrD+S.door)-10, zs=[...new Set([0,S.toe,S.baseZ1,S.baseH,S.upZ0,S.upZ1,S.ceil].map(Math.round))].sort((a,b)=>a-b);
+        ln([W3(r,u,v,zs[0]),W3(r,u,v,zs[zs.length-1])]);
+        for(const z of zs){ ln([W3(r,u+260,v,z),W3(r,u-40,v,z)]); ln([W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]); }
+        let s=0; for(let i=0;i<zs.length-1;i++){ const h=zs[i+1]-zs[i], sm=h<170, off=sm&&(s++%2)?95:0;
+          ftext(r,String(h),u-48-off,v+2,(zs[i]+zs[i+1])/2,sm?55:72,{rot:Math.PI/2}); }
+        const u2=u-300; ln([W3(r,u2,v,0),W3(r,u2,v,S.ceil)]); for(const z of [0,S.ceil]){ ln([W3(r,u+260,v,z),W3(r,u2-40,v,z)]); ln([W3(r,u2-22,v,z-22),W3(r,u2+22,v,z+22)]); }
+        ftext(r,String(S.ceil),u2-48,v+2,S.ceil/2,72,{rot:Math.PI/2}); } }
     apply(st);
     // 카메라: 방 앞쪽 왼편 위에서 전체가 보이게
     const cx=(b.x0+b.x1)/2e3, cz=(b.y0+b.y1)/2e3, span=Math.max(b.x1-b.x0,b.y1-b.y0)/1e3;
@@ -250,7 +261,7 @@ KD.view3d=function(host){
     // 3D 오더로 바뀔 때: 모든 벽 앞면이 보이게 벽 바깥 방향(법선) 평균 쪽 위에서 비스듬히. 돌아오면 원래 시점
     if(plain!==camMode){ camMode=plain;
       if(plain){ saved={p:camera.position.clone(),t:controls.target.clone()}; let nx=0,nz=0; for(const r of job.runs){ const a=W3(r,0,0,0), c=W3(r,0,1000,0); nx+=c.x-a.x; nz+=c.z-a.z; }
-        const n=Math.hypot(nx,nz)||1, d=span*.85+1.3; controls.target.set(cx,1.05,cz); camera.position.set(cx+nx/n*d,2.6+span*.12,cz+nz/n*d); }
+        const n=Math.hypot(nx,nz)||1, d=span*1.0+1.7; controls.target.set(cx,1.2,cz); camera.position.set(cx+nx/n*d,2.6+span*.12,cz+nz/n*d); }
       else if(saved){ camera.position.copy(saved.p); controls.target.copy(saved.t); } }
   }
   function setFin(mat,carc,line,f){ mat.color.set(f.color).convertSRGBToLinear(); mat.roughness=f.rough; mat.clearcoat=f.cc; mat.clearcoatRoughness=.04; mat.needsUpdate=true;

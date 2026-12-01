@@ -71,6 +71,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .dze{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0 4px;font:12px var(--font-ui);color:var(--ink)}
 .dwi input{width:62px;min-height:30px;margin:0 3px;border:1px solid var(--line);border-radius:4px;background:#fff;font:13px var(--font-num);padding:0 5px}
 .dwn{flex-basis:100%;color:#9a3412;font-size:11.5px}
+.tnote{font-size:12.5px;color:#3d4b50;background:#eef1f2;border-left:3px solid #8a9aa1;border-radius:6px;padding:6px 10px;margin:4px 0 6px}
 .stdz{display:grid;gap:3px;font-size:13px;background:var(--field);border-radius:6px;padding:8px 10px}.stdz small{color:var(--muted)}.tmp{color:var(--warn);font-weight:600}
 .pvwrap{display:grid;gap:4px}.pvwrap:empty{display:none}
 .pv rect,.pv line,.pv path{vector-effect:non-scaling-stroke}
@@ -150,11 +151,12 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
  * 업자 피드백으로 가장 자주 바뀌는 파일. 새 색상/상판/가전/모듈 종류는 여기에 추가한다.
  * 양식(kitchen-form.html)의 선택지 이름과 글자 하나까지 같아야 연결된다. */
 (function(KD){
-KD.VERSION='0.20';
+KD.VERSION='0.21';
 
 /* 업자 기본 치수. 양식의 '기본 높이 · 깊이'가 있으면 그 값이 우선 */
 KD.DEFAULT_STD = {baseH:850, toe:100, upH:750, mold:60, ctrD:600, upD:300, ceil:2300};
-KD.FIXED = {ctrT:20, door:20, gap:3, toeInset:50, overhang:20, aisle:1100};
+KD.FIXED = {ctrT:20, door:20, gap:3, toeInset:50, overhang:20, aisle:1100,
+  baseOver:90, upDrop:45}; // 하부 문 위 찬넬 70 + 상판 20 (외간1길: 850 = 걸레받이 150 + 문 610 + 90) · 상부 문 내림 45
 
 /* 도어 마감 */
 /* 2026-11-29 피드백: 색 차이가 눈에 잘 안 띔 → 백 / 연그레이 / 진그레이 명도 간격을 벌리고, 유광은 반사를 더 강하게 */
@@ -270,6 +272,10 @@ KD.parsePaste=function(text){
 /* 기본 치수(높이 · 깊이). 양식에서도 실제 문짝 크기를 보여줄 때 같은 계산을 쓴다 */
 KD.makeSTD=function(S,W=[]){
   const F=KD.FIXED, sd={...KD.DEFAULT_STD}; for(const k in (S.std||{})){ const n=num(S.std[k]); if(n) sd[k]=n; }
+  // 새 양식(v0.21~)은 장 높이 대신 문짝 높이만 받는다 → 장 높이를 문 높이에서 거꾸로 계산 (예전 양식처럼 장 높이를 적었으면 그 값)
+  const has=k=>num((S.std||{})[k])>0;
+  if(!has('baseH')&&sd.baseDoorH) sd.baseH=sd.toe+sd.baseDoorH+F.baseOver;   // 걸레받이 + 하부 문 + (찬넬 + 상판)
+  if(!has('upH')&&sd.upDoorH) sd.upH=sd.upDoorH-F.upDrop;                  // 상부 문은 장보다 아래로 45 내려옴
   const ceil=num(S.ceil); if(!ceil) W.push(`천장고가 없어 ${sd.ceil}으로 그렸어요.`);
   const STD={ceil:ceil||sd.ceil, mold:sd.mold, upH:sd.upH, toe:sd.toe, ctrT:F.ctrT, door:F.door, gap:F.gap, toeInset:F.toeInset,
     ctrD:sd.ctrD, upD:sd.upD, tallD:sd.ctrD-F.overhang-F.door, baseZ1:sd.baseH-F.ctrT, baseH:sd.baseH,
@@ -373,8 +379,9 @@ KD.fromForm=function(S){
       if(!spec){ W.push(`${r.id}벽 상부 ${i+1}번(${w})에 종류가 없어 문으로 그렸어요.`); spec={type:'door'}; }
       if(!fullUp) uu=free(uu); const d=num(m.d)||spec.d||STD.upD;
       if(fullUp){ const inT=tallM.find(([a,b])=>uu>=a-1&&uu+w<=b+1), part=!inT&&tallM.find(([a,b])=>uu<b-1&&uu+w>a+1);
-        if(inT){ if(spec.type!=='ep'&&spec.type!=='filler') W.push(`${r.id}벽 상부 ${w}${num(m.d)?' D'+num(m.d):''}은 키큰장 위 칸이라 키큰장에 합쳐 그렸어요.`); r.upperPts.push(uu,uu+w); uu+=w; r.upperSum+=w; return; }
-        if(part) W.push(`${r.id}벽 상부 ${i+1}번(${w})이 키큰장(${part[0]}~${part[1]})과 ${Math.round(Math.min(uu+w,part[1])-Math.max(uu,part[0]))} 겹쳐요. 상부 목록 앞쪽에 EP · 휠라가 빠졌는지 확인하세요.`); }
+        // 키큰장 위 칸까지 적은 경우: 키큰장에 합친다. 경고 없음 (키큰장은 상부 · 하부가 아니라 천장까지 한 덩어리, 2026-12-01)
+        if(inT){ r.upperPts.push(uu,uu+w); uu+=w; r.upperSum+=w; return; }
+        if(part) W.push(`${r.id}벽 상부 ${i+1}번(${w})이 키큰장 자리(${part[0]}~${part[1]})에 ${Math.round(Math.min(uu+w,part[1])-Math.max(uu,part[0]))} 걸쳐요. 키큰장 자리는 상부장 목록에 적지 않아요 — 앞쪽에 EP · 휠라가 빠졌는지 확인하세요.`); }
       const up={idx:i+1,layer:'upper',type:spec.type,n:spec.n,w,u0:uu,u1:uu+w,label:autoCornerUp.has(m)?'코너장':m.t||'문',v0:0,d,defD:STD.upD,...(m.h==='L'||m.h==='R'?{hinge:m.h}:{}),...(Array.isArray(m.dw)?{dw:m.dw}:{})};
       if(spec.type==='corner'){ // 상부 코너장: 다른 벽 상부장(깊이+문)에 가려지는 만큼 막힘
         const hid=STD.upD+F.door;
@@ -1028,7 +1035,8 @@ const OPT={
   handle:['없음 (푸시)','J자 · 찬넬','바 손잡이'],
   island:['없음','작게 (1400 × 800)','기본 (1800 × 900)','크게 (2400 × 1000)']
 };
-const STD_F=[['baseH','하부 높이 (상판 포함)',850],['toe','걸레받이',100],['upH','상부장 높이',750],['mold','몰딩',60],['ctrD','상판 깊이',600],['upD','상부장 깊이',300],['upDoorH','상부장 문 높이',795],['baseDoorH','하부장 문 높이',610]]; // 문 높이: 비우면 칸 높이에서 계산 (2026-12-01)
+// 2026-12-01 사용자: 업자는 '상판 포함 높이 · 칸 − 찬넬' 같은 계산을 안 한다. 문짝 높이(상부 795 · 하부 610)를 바로 적게 하고, 장 높이는 프로그램이 문 높이에서 거꾸로 계산
+const STD_F=[['upDoorH','상부장 문 높이',795],['baseDoorH','하부장 문 높이',610],['toe','걸레받이',100],['mold','몰딩',60],['ctrD','상판 깊이',600],['upD','상부장 깊이',300]];
 const today=new Date().toISOString().slice(0,10);
 const blankWall=(id,pos='')=>({id,pos,len:'',ctrD:'',ledge:'',aisle:'',base:[{w:'',t:''}],upper:[{w:'',t:'',d:''}],memo:''});
 const blank=()=>({v:1,company:'',person:'',phone:'',site:'',date:today,shape:'ㄱ자',ceil:'',
@@ -1065,6 +1073,11 @@ const sel=(path,label,opts,o={})=>{ const id='s'+path.replace(/\W/g,'_'); return
 
 const sumOf=list=>list.reduce((a,m)=>a+(parseInt(m.w)||0),0);
 /* 상부 합계는 키큰장(냉장고장 · 가전장 등)과 그 옆 EP를 뺀 길이와 비교. 코너에서 300~340 남으면 겹침이라 정상 */
+/* 키큰장(냉장고장 · 가전장 · 키큰장)은 상부도 하부도 아님: 바닥부터 천장까지 한 덩어리. 상부장 목록에 적지 않는다고 바로 보여준다 (2026-12-01 외간1길) */
+function tallNote(wi){ const w=S.walls[wi], b=w.base, sp=[]; let u=0;
+  b.forEach((m,j)=>{ const bw=parseInt(m.w)||0, t=TALL_T.includes(m.t), ep=/휠라|EP/.test(m.t||'')&&[b[j-1],b[j+1]].some(x=>x&&TALL_T.includes(x.t));
+    if((t||ep)&&bw){ const nm=t?m.t.replace(/ \(.*\)/,''):(/휠라/.test(m.t)?'휠라':'EP'), l=sp[sp.length-1]; if(l&&l.b===u){ l.b+=bw; l.p.push(nm+' '+bw); } else sp.push({b:u+bw,p:[nm+' '+bw]}); } u+=bw; });
+  return sp.map(s=>`<div class="tnote">▮ 키큰장 자리: ${s.p.join(' + ')} = ${s.p.reduce((a,x)=>a+parseInt(x.split(' ').pop()),0)} — 바닥부터 천장까지 한 덩어리라 <b>상부장 목록에 적지 않아요</b>. 위 칸도 키큰장으로 같이 만들어요.</div>`).join(''); }
 function tallSpan(w){ const b=w.base; let s=0;
   b.forEach((m,i)=>{ const t=TALL_T.includes(m.t), ep=/휠라|EP/.test(m.t||'')&&[b[i-1],b[i+1]].some(x=>x&&TALL_T.includes(x.t)); if(t||ep) s+=parseInt(m.w)||0; }); return s; }
 /* 색 견본: 도면과 같은 색 (catalog.js) */
@@ -1159,10 +1172,7 @@ function dzEditor(wi,kind,i){ const ds=modDoors(wi,kind,i); if(!ds) return '';
 function dzHTML(wi,kind,i){ const t=doorLine(wi,kind,i); if(!t) return ''; const can=!!modDoors(wi,kind,i), k=`${wi}.${kind}.${i}`, open=dzOpen.has(k);
   return `<span class="dzt">${esc(t)}</span>${can?` <button type="button" class="dzb" data-dwo="${k}">${open?'닫기':'문 크기만 바꾸기'}</button>`:''}${open?`<div class="dze">${dzEditor(wi,kind,i)}</div>`:''}`; }
 function stdLine(){
-  if(!DOORS) return ''; const STD=KD.makeSTD(S), sh=KD.slotHeights(STD), R=KD.rulesFor(STD);
-  const one=(k,lab)=>{ const L=R[k]; return `<div><b>${lab}</b> 칸 ${fmm(sh[k].h)} <small>(${sh[k].why})</small> → 실제 문 ${fmm(sh[k].h-L.top-L.bottom)}${L.fixed?' <small>(위에 적은 문 높이)</small>':''}</div>`; };
-  return `<div class="lbl">문이 차지하는 높이(칸)와 실제 문 높이 — 서랍은 칸을 나눈 뒤 다시 빼요 · 문 높이 칸을 비우면 칸에서 계산해요</div>${one('base','하부')}${one('upper','상부')}${one('tall','키큰장')}`
-    +(R.confirmed?'':`<div class="tmp">빼는 값(공제)은 아직 임시값이에요. 확정되면 자동으로 바뀌어요.</div>`);
+  return `<div class="lbl">문짝 오더는 이 높이 그대로 나가요. 서랍 앞판이나 특별한 문은 모듈 줄의 <b>문 크기만 바꾸기</b>로 직접 적어 주세요.</div>`;
 }
 function refreshDoors(){ document.querySelectorAll('[data-dz]').forEach(el=>{ const [wi,k,i]=el.dataset.dz.split('.'); if(el.contains(document.activeElement)){ const t=el.querySelector('.dzt'); if(t) t.textContent=doorLine(+wi,k,+i); } else el.innerHTML=dzHTML(+wi,k,+i); });
   const s=document.getElementById('stdz'); if(s) s.innerHTML=stdLine(); }
@@ -1251,7 +1261,7 @@ function wallHTML(w,wi){
     <div class="grid3">${inp(`walls.${wi}.ctrD`,'상판 깊이 (다를 때만)',{num:1,ph:'기본값'})}${inp(`walls.${wi}.ledge`,'보조대 (뒤 턱) 폭',{num:1,ph:'없음'})}${/맞은편|대면/.test(w.pos||'')?inp(`walls.${wi}.aisle`,'통로 폭',{num:1,ph:'1100'}):''}</div>
     <div class="mods"><div class="mods-h"><span>하부장 · 키큰장 <small style="font-weight:400;color:var(--muted)">왼쪽부터</small></span><span id="sum-${wi}-base">${sumHTML(wi,'base')}</span></div>
       ${modRows(wi,'base')}<button class="btn add" type="button" data-add="${wi}.base">+ 하부 모듈 추가</button>${pvBox(wi,'base')}</div>
-    <div class="mods"><div class="mods-h"><span>상부장 <small style="font-weight:400;color:var(--muted)">왼쪽부터 · 꺾인 벽은 A벽 상부장 깊이(300) 다음부터 · 키큰장 위는 빼도 되고 적어도 돼요 · 깊이는 다를 때만</small></span><span id="sum-${wi}-upper">${sumHTML(wi,'upper')}</span></div>
+    <div class="mods"><div class="mods-h"><span>상부장 <small style="font-weight:400;color:var(--muted)">왼쪽부터 · 꺾인 벽은 A벽 상부장 깊이(300) 다음부터 · 깊이는 다를 때만</small></span><span id="sum-${wi}-upper">${sumHTML(wi,'upper')}</span></div><div id="tn-${wi}">${tallNote(wi)}</div>
       ${modRows(wi,'upper')}<button class="btn add" type="button" data-add="${wi}.upper">+ 상부 모듈 추가</button>${pvBox(wi,'upper')}</div>
     <label class="f" for="wm${wi}"><span>이 벽 메모 — 참고용, 도면에 안 들어가요 (기둥, 콘센트, 배관 등)</span><textarea id="wm${wi}" data-k="walls.${wi}.memo" placeholder="장 종류는 위 목록에서 고르세요">${esc(w.memo)}</textarea></label><div class="mhint" id="mh-${wi}">${memoHintHTML(w.memo)}</div>
   </div>`;
@@ -1279,7 +1289,7 @@ function render(){
     <div class="grid2">${sel('util.winWall','창문 벽',wallIds(),{none:'창문 없음'})}${inp('util.winX','창문 위치',{num:1})}</div>
     <div class="grid2">${inp('util.winW','창문 폭',{num:1})}${inp('util.winZ','창문 아래 높이',{num:1})}</div>
   </section>
-  <section class="card"><h2>기본 높이 · 깊이 <small>다르면 고쳐주세요</small></h2>
+  <section class="card"><h2>문짝 높이 · 깊이 <small>다르면 고쳐주세요</small></h2>
     <div class="grid3">${STD_F.map(([k,l])=>inp('std.'+k,l,{num:1})).join('')}</div><div class="stdz" id="stdz">${stdLine()}</div></section>
   <section class="card"><h2>가전 · 부속</h2>
     <div class="f"><span>냉장고</span>${radio('app.fridge',OPT.fridge)}</div>
@@ -1321,7 +1331,7 @@ form.addEventListener('input',e=>{ const t=e.target;
     m.dw[+di]={...(m.dw[+di]||{}),[ax]:v>0?String(v):''}; if(!m.dw[+di].W&&!m.dw[+di].H) m.dw[+di]=null; while(m.dw.length&&!m.dw[m.dw.length-1]) m.dw.pop(); if(!m.dw.length) delete m.dw;
     refreshDoors(); save(); return; }
   if(t.dataset.k){ set(t.dataset.k,t.value);
-    const m=t.dataset.k.match(/^walls\.(\d+)\.(base|upper|len)/); if(m){ const wi=+m[1]; for(const k of ['base','upper']){ const el=document.getElementById(`sum-${wi}-${k}`); if(el) el.innerHTML=sumHTML(wi,k); const pv=document.getElementById(`pv-${wi}-${k}`); if(pv) pv.innerHTML=previewSVG(wi,k); } }
+    const m=t.dataset.k.match(/^walls\.(\d+)\.(base|upper|len)/); if(m){ const wi=+m[1]; { const tn=document.getElementById(`tn-${wi}`); if(tn) tn.innerHTML=tallNote(wi); } for(const k of ['base','upper']){ const el=document.getElementById(`sum-${wi}-${k}`); if(el) el.innerHTML=sumHTML(wi,k); const pv=document.getElementById(`pv-${wi}-${k}`); if(pv) pv.innerHTML=previewSVG(wi,k); } }
     const mm=t.dataset.k.match(/^(?:walls\.(\d+)\.)?memo$/); if(mm){ const el=document.getElementById('mh-'+(mm[1]??'g')); if(el) el.innerHTML=memoHintHTML(t.value); }
     if(/^fin\.(up|low|ctr)$/.test(t.dataset.k)){ render(); save(); status(); return; } // 앞모습 색 · 기타 칸
     if(t.name==='shape'){ applyShape(t.value); render(); }
@@ -1367,7 +1377,7 @@ function buildText(ack){
   L.push(`  가스: ${u.gasWall||'-'}벽 ${v(u.gasX)}, 높이 ${v(u.gasZ)}${u.gasPipe?' · 가스관 상부장 통과':''}`);
   L.push(`  수도 · 배수: ${u.waterWall?u.waterWall+'벽 '+v(u.waterX):'-'}`);
   L.push(`  창문: ${u.winWall?`${u.winWall}벽 ${v(u.winX)}, 폭 ${v(u.winW)}, 아래 높이 ${v(u.winZ)}`:'없음'}`);
-  L.push('','■ 기본 높이 · 깊이'); L.push('  '+STD_F.map(([k,l])=>`${l} ${v(S.std[k])}`).join(' / '));
+  L.push('','■ 문짝 높이 · 깊이'); L.push('  '+STD_F.map(([k,l])=>`${l} ${v(S.std[k])}`).join(' / '));
   const a=S.app; L.push('','■ 가전 · 부속');
   L.push(`  냉장고: ${v(a.fridge)}${a.fridgeSize?` (${a.fridgeSize})`:''}`);
   L.push(`  쿡탑: ${v(a.cooktop)} · 후드: ${v(a.hood)}`);

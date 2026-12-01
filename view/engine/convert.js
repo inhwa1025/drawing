@@ -20,6 +20,10 @@ KD.parsePaste=function(text){
 /* 기본 치수(높이 · 깊이). 양식에서도 실제 문짝 크기를 보여줄 때 같은 계산을 쓴다 */
 KD.makeSTD=function(S,W=[]){
   const F=KD.FIXED, sd={...KD.DEFAULT_STD}; for(const k in (S.std||{})){ const n=num(S.std[k]); if(n) sd[k]=n; }
+  // 새 양식(v0.21~)은 장 높이 대신 문짝 높이만 받는다 → 장 높이를 문 높이에서 거꾸로 계산 (예전 양식처럼 장 높이를 적었으면 그 값)
+  const has=k=>num((S.std||{})[k])>0;
+  if(!has('baseH')&&sd.baseDoorH) sd.baseH=sd.toe+sd.baseDoorH+F.baseOver;   // 걸레받이 + 하부 문 + (찬넬 + 상판)
+  if(!has('upH')&&sd.upDoorH) sd.upH=sd.upDoorH-F.upDrop;                  // 상부 문은 장보다 아래로 45 내려옴
   const ceil=num(S.ceil); if(!ceil) W.push(`천장고가 없어 ${sd.ceil}으로 그렸어요.`);
   const STD={ceil:ceil||sd.ceil, mold:sd.mold, upH:sd.upH, toe:sd.toe, ctrT:F.ctrT, door:F.door, gap:F.gap, toeInset:F.toeInset,
     ctrD:sd.ctrD, upD:sd.upD, tallD:sd.ctrD-F.overhang-F.door, baseZ1:sd.baseH-F.ctrT, baseH:sd.baseH,
@@ -123,8 +127,9 @@ KD.fromForm=function(S){
       if(!spec){ W.push(`${r.id}벽 상부 ${i+1}번(${w})에 종류가 없어 문으로 그렸어요.`); spec={type:'door'}; }
       if(!fullUp) uu=free(uu); const d=num(m.d)||spec.d||STD.upD;
       if(fullUp){ const inT=tallM.find(([a,b])=>uu>=a-1&&uu+w<=b+1), part=!inT&&tallM.find(([a,b])=>uu<b-1&&uu+w>a+1);
-        if(inT){ if(spec.type!=='ep'&&spec.type!=='filler') W.push(`${r.id}벽 상부 ${w}${num(m.d)?' D'+num(m.d):''}은 키큰장 위 칸이라 키큰장에 합쳐 그렸어요.`); r.upperPts.push(uu,uu+w); uu+=w; r.upperSum+=w; return; }
-        if(part) W.push(`${r.id}벽 상부 ${i+1}번(${w})이 키큰장(${part[0]}~${part[1]})과 ${Math.round(Math.min(uu+w,part[1])-Math.max(uu,part[0]))} 겹쳐요. 상부 목록 앞쪽에 EP · 휠라가 빠졌는지 확인하세요.`); }
+        // 키큰장 위 칸까지 적은 경우: 키큰장에 합친다. 경고 없음 (키큰장은 상부 · 하부가 아니라 천장까지 한 덩어리, 2026-12-01)
+        if(inT){ r.upperPts.push(uu,uu+w); uu+=w; r.upperSum+=w; return; }
+        if(part) W.push(`${r.id}벽 상부 ${i+1}번(${w})이 키큰장 자리(${part[0]}~${part[1]})에 ${Math.round(Math.min(uu+w,part[1])-Math.max(uu,part[0]))} 걸쳐요. 키큰장 자리는 상부장 목록에 적지 않아요 — 앞쪽에 EP · 휠라가 빠졌는지 확인하세요.`); }
       const up={idx:i+1,layer:'upper',type:spec.type,n:spec.n,w,u0:uu,u1:uu+w,label:autoCornerUp.has(m)?'코너장':m.t||'문',v0:0,d,defD:STD.upD,...(m.h==='L'||m.h==='R'?{hinge:m.h}:{}),...(Array.isArray(m.dw)?{dw:m.dw}:{})};
       if(spec.type==='corner'){ // 상부 코너장: 다른 벽 상부장(깊이+문)에 가려지는 만큼 막힘
         const hid=STD.upD+F.door;

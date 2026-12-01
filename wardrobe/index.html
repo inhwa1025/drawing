@@ -151,11 +151,12 @@ a.cat{text-decoration:none}
  * 업자 피드백으로 가장 자주 바뀌는 파일. 새 색상/상판/가전/모듈 종류는 여기에 추가한다.
  * 양식(kitchen-form.html)의 선택지 이름과 글자 하나까지 같아야 연결된다. */
 (function(KD){
-KD.VERSION='0.20';
+KD.VERSION='0.21';
 
 /* 업자 기본 치수. 양식의 '기본 높이 · 깊이'가 있으면 그 값이 우선 */
 KD.DEFAULT_STD = {baseH:850, toe:100, upH:750, mold:60, ctrD:600, upD:300, ceil:2300};
-KD.FIXED = {ctrT:20, door:20, gap:3, toeInset:50, overhang:20, aisle:1100};
+KD.FIXED = {ctrT:20, door:20, gap:3, toeInset:50, overhang:20, aisle:1100,
+  baseOver:90, upDrop:45}; // 하부 문 위 찬넬 70 + 상판 20 (외간1길: 850 = 걸레받이 150 + 문 610 + 90) · 상부 문 내림 45
 
 /* 도어 마감 */
 /* 2026-11-29 피드백: 색 차이가 눈에 잘 안 띔 → 백 / 연그레이 / 진그레이 명도 간격을 벌리고, 유광은 반사를 더 강하게 */
