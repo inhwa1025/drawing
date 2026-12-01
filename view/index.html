@@ -130,14 +130,16 @@ let job=null, st=null, st0=null, view='3d', v3=null, src=null, oui=null;
 function showEmpty(t){ $('main').hidden=true; $('empty').hidden=false; $('empty').textContent=t; }
 
 function renderTabs(){
-  const tabs=[['3d','3D'],['plan','평면도'],['elev','입면도'],...(KD.doorOrder?[['order','문짝 오더']]:[])];
+  // 2026-12-01: 고객(업자)에게는 3D · 3D 오더(치수) · 문짝 오더만. 평면도 · 입면도는 PDF와 생성기에 있음
+  const tabs=[['3d','3D'],['o3d','3D 오더'],...(KD.doorOrder?[['order','문짝 오더']]:[])];
   $('tabs').innerHTML=tabs.map(([k,l])=>`<button class="tab" role="tab" type="button" data-v="${k}" aria-selected="${k===view}">${l}</button>`).join('');
 }
 $('tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return; view=b.dataset.v; renderTabs(); showView(); });
-function showView(){ $('v3d').hidden=view!=='3d'; $('sheet').hidden=view==='3d'; $('sheet').classList.toggle('order',view==='order');
+function showView(){ const is3=view==='3d'||view==='o3d'; $('v3d').hidden=!is3; $('sheet').hidden=is3; $('sheet').classList.toggle('order',view==='order');
+  if(v3&&is3&&v3.isPlain()!==(view==='o3d')) v3.build(job,st,{plain:view==='o3d'});
   if(view==='order'){ $('sheet').innerHTML='<div id="oui"></div><div class="obar"><span id="omsg2">고친 크기와 확인 기록은 이 주소에 같이 저장돼요. 확인한 뒤 <b>주소 복사</b>로 보내 주세요.</span><button class="btn" type="button" id="olink">주소 복사</button></div>';
     oui=KD.orderUI($('oui'),{job,st,S:src,onChange:saveHash,allowConfirm:true}); $('olink').onclick=copyLink; return; }
-  oui=null; if(view!=='3d'){ const d=KD.draw2d(job,st); $('sheet').innerHTML=view==='plan'?d.plan():d.elev(view==='elev'?null:view); } }
+  oui=null; if(!is3){ const d=KD.draw2d(job,st); $('sheet').innerHTML=view==='plan'?d.plan():d.elev(view==='elev'?null:view); } }
 /* 고친 문 크기는 주소(#z=)에 다시 넣는다. 서버에 저장하지 않는다 */
 let hashT; function saveHash(){ clearTimeout(hashT); hashT=setTimeout(async()=>{ try{ history.replaceState(null,'','#'+await KD.encodeShare(src,st)); }catch(e){ console.warn(e); } },400); }
 async function copyLink(){ const m=$('omsg2'); try{ const url=location.href.split('#')[0]+'#'+await KD.encodeShare(src,st); await navigator.clipboard.writeText(url); m.textContent='주소를 복사했어요. 카톡에 붙여넣으세요.'; }catch(e){ m.textContent='복사가 안 돼요. 주소창의 주소를 길게 눌러 복사해 주세요.'; } }
@@ -180,8 +182,8 @@ $('reset').onclick=()=>{ st={...st0}; update(true); };
   $('ttl').textContent=`${job.meta.site} 주방 시안`;
   $('sub').textContent=[job.meta.shape&&`${job.meta.shape} 주방`,job.meta.company,job.meta.date].filter(Boolean).join(' · ');
   $('main').hidden=false;
-  try{ v3=KD.view3d($('v3d')); v3.build(job,st); }catch(e){ $('v3d').insertAdjacentHTML('beforeend','<div class="nogl">이 기기에서 3D를 표시할 수 없어요. 평면도 탭을 확인해 주세요.</div>'); console.warn(e); }
-  if(new URLSearchParams(location.search).get('t')==='order'&&KD.doorOrder) view='order';
+  try{ v3=KD.view3d($('v3d')); v3.build(job,st); }catch(e){ $('v3d').insertAdjacentHTML('beforeend','<div class="nogl">이 기기에서 3D를 표시할 수 없어요. 문짝 오더 탭이나 PDF를 확인해 주세요.</div>'); console.warn(e); }
+  { const t=new URLSearchParams(location.search).get('t'); if(t==='order'&&KD.doorOrder) view='order'; else if(t==='o3d') view='o3d'; }
   renderTabs(); renderSide(); showView();
 })();
 </script>

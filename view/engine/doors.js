@@ -23,6 +23,12 @@ KD.DOOR_RULES = {
   nearCorner:{base:0, upper:5},   // 코너장에 붙은 옆 벽 장의 문: 코너 쪽에서 더 빼는 값
   step:.5, maxDoorW:600
 };
+/* 양식에 문 높이를 적으면(기본 높이 칸의 상부장 · 하부장 문 높이) 그 값이 계산보다 우선 (2026-12-01, 외간1길: 업자는 보통 상부 795 · 하부 610).
+ * 칸 − 문 높이를 공제로 바꿔 넣어서 서랍 나누기 등 나머지 계산은 그대로 쓴다 */
+KD.rulesFor=function(STD){ const R=KD.DOOR_RULES; if(!STD||(!STD.baseDoorH&&!STD.upDoorH)) return R; const o={...R};
+  if(STD.baseDoorH) o.base={top:(STD.baseZ1-STD.toe)-STD.baseDoorH,bottom:0,fixed:STD.baseDoorH};
+  if(STD.upDoorH) o.upper={top:0,bottom:STD.upH-STD.upDoorH,fixed:STD.upDoorH};
+  return o; };
 /* 기준표 (화면 · 오더서 공통) */
 KD.ruleLines=R=>[
   ['문 폭','(칸 − 10) ÷ 문 수 + 1'],['한 장 앞판 (서랍 · 플랩 · 코너 문)','칸 − 4'],
@@ -43,7 +49,7 @@ KD.slotHeights=S=>({
 
 /* 모듈 하나의 앞판 목록 (위 → 아래, 왼쪽 → 오른쪽 순서. p.dw[i]가 이 순서의 직접 입력값).
  * p.cornerEdge = 'L'|'R' : 코너장에 붙은 쪽 (doorOrder가 넣는다) */
-KD.moduleDoors=function(job,p,hood,R=KD.DOOR_RULES,raw=false){
+KD.moduleDoors=function(job,p,hood,R=KD.rulesFor(job.STD),raw=false){
   const all=KD.fronts(job,p,hood), ds=all.filter(f=>KIND[f.k]).sort((a,b)=>b.z1-a.z1||a.u0-b.u0), lay=R[p.layer]||R.base, near=(a,b)=>Math.abs(a-b)<1;
   const isHood=p.type==='hood';
   return ds.map((f,i)=>{
@@ -62,7 +68,7 @@ KD.moduleDoors=function(job,p,hood,R=KD.DOOR_RULES,raw=false){
       const avail=tot-lay.top-lay.bottom-(col.length-1)*R.between.drawer, allDr=col.every(g=>g.k==='drawer'), rat=allDr&&KD.DRAWER_RATIO[col.length], pos=[...col].sort((a,b)=>b.z1-a.z1).indexOf(f);
       const share=rat?rat[pos]/rat.reduce((a,b)=>a+b,0):(f.z1-f.z0)/tot;
       H=rnd(avail*share,R.step);
-      const base=`칸 ${fmt(tot)}${lay.top?` − 위 ${fmt(lay.top)}`:''}${lay.bottom?(lay.bottom<0?` + 아래 ${fmt(-lay.bottom)}`:` − 아래 ${fmt(lay.bottom)}`):''}${col.length>1?` − 사이 ${R.between.drawer}×${col.length-1}`:''}`;
+      const base=lay.fixed?`양식 문 높이 ${fmt(lay.fixed)}${col.length>1?` − 사이 ${R.between.drawer}×${col.length-1}`:''}`:`칸 ${fmt(tot)}${lay.top?` − 위 ${fmt(lay.top)}`:''}${lay.bottom?(lay.bottom<0?` + 아래 ${fmt(-lay.bottom)}`:` − 아래 ${fmt(lay.bottom)}`):''}${col.length>1?` − 사이 ${R.between.drawer}×${col.length-1}`:''}`;
       hWhy=col.length>1?`(${base}) × ${Math.round(share*100)}%`:base; oh=tot/col.length; }
     const wWhy=`칸 ${fmt(ow)} − ${fmt(L.v)}(${L.why}) − ${fmt(Rt.v)}(${Rt.why})`;
     const d={f,i,kind:KIND[f.k],ow,oh,L,R:Rt,W,H,wWhy,hWhy,auto:{W,H},
@@ -94,7 +100,7 @@ function markCorners(job){
 
 /* 현장 전체 오더. 번호는 면마다 A-1, A-2 … (상부 → 키큰 → 하부, 왼쪽부터) */
 KD.doorOrder=function(job,st,opt={}){
-  const R=KD.DOOR_RULES, ORD={upper:0,tall:1,base:2}, rows=[], walls=[], warnings=[];
+  const R=KD.rulesFor(job.STD), ORD={upper:0,tall:1,base:2}, rows=[], walls=[], warnings=[];
   const fin=l=>KD.FIN[l==='base'?st.low:st.up].name;
   markCorners(job);
   for(const r of job.runs){

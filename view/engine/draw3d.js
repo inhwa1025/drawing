@@ -61,20 +61,39 @@ KD.view3d=function(host){
   mats.lineUp=new THREE.LineBasicMaterial({color:0x777777}); mats.lineLow=new THREE.LineBasicMaterial({color:0x777777});
   // 상판 테두리: 밝은 상판이 밝은 문과 섞이지 않게 (색은 apply에서 상판 바탕보다 어둡게)
   mats.ctrLine=new THREE.LineBasicMaterial({color:0x6b6e70});
+  /* 3D 오더용 무채색 재질: 색 · 질감 없이 판 구분과 치수만 잘 보이게 (예전 네모난 3D + 테두리선) */
+  const MATS=mats, S_=c=>new THREE.MeshStandardMaterial({color:new THREE.Color(c).convertSRGBToLinear(),roughness:.85});
+  const PL={...MATS, up:S_('#f6f6f4'), low:S_('#ecebe8'), toe:S_('#9a9c9e'), gap:S_('#d9d9d6'), floor:S_('#e3e1dc'), wall:S_('#f3f2ef'),
+    ep:S_('#cfd6da'), ctr:S_('#d6d4cf'), lineUp:new THREE.LineBasicMaterial({color:0x4f565a}), lineLow:new THREE.LineBasicMaterial({color:0x4f565a}), ctrLine:new THREE.LineBasicMaterial({color:0x4f565a})};
+  PL.upC=PL.up; PL.lowC=PL.low;
+  let plain=false, camMode=false, saved=null;
   const G=new THREE.Group(); scene.add(G); let ctrMeshes=[], fitted=false;
+  /* 치수 글자 (항상 카메라를 향함, 가려지지 않게 맨 위에 그림) */
+  function tag(lines,pos,o={}){ const fs=56, pad=18, c=document.createElement('canvas'), g=c.getContext('2d'), F="'Malgun Gothic','Apple SD Gothic Neo',sans-serif";
+    g.font=`700 ${fs}px ${F}`; const w=Math.ceil(Math.max(...lines.map((t,i)=>{ g.font=`${i?500:700} ${i?fs*.78:fs}px ${F}`; return g.measureText(t).width; })))+pad*2, h=Math.round(lines.length*fs*1.12+pad*1.6);
+    c.width=w; c.height=h; g.fillStyle=o.bg||'rgba(255,255,255,.93)'; g.strokeStyle=o.line||'#2f6f8f'; g.lineWidth=4;
+    g.beginPath(); g.roundRect?g.roundRect(2,2,w-4,h-4,14):g.rect(2,2,w-4,h-4); g.fill(); g.stroke();
+    g.textAlign='center'; g.textBaseline='middle'; lines.forEach((t,i)=>{ g.fillStyle=i?'#4a5457':(o.ink||'#12303d'); g.font=`${i?500:700} ${i?fs*.78:fs}px ${F}`; g.fillText(t,w/2,pad*.8+fs*1.12*(i+.5)); });
+    const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=4;
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true})); const k=(o.size||1)*.075/fs; s.scale.set(w*k,h*k,1); s.position.copy(pos); s.renderOrder=10; G.add(s); return s; }
+  function dimLine(pts,mat){ const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat); l.renderOrder=9; G.add(l); return l; }
+  const dimMat=new THREE.LineBasicMaterial({color:0x2f6f8f,depthTest:false});
   const ro=new ResizeObserver(()=>{ const w=host.clientWidth,h=host.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); });
   ro.observe(host);
   let active=true; (function loop(){ if(active&&host.offsetParent!==null){ controls.update(); renderer.render(scene,camera); } requestAnimationFrame(loop); })();
 
-  function build(job,st){
-    for(const c of [...G.children]){ G.remove(c); c.geometry&&c.geometry.dispose(); }
+  function build(job,st,opt){
+    if(opt&&'plain' in opt) plain=!!opt.plain;
+    const mats=plain?PL:MATS;
+    for(const c of [...G.children]){ G.remove(c); c.geometry&&c.geometry.dispose(); if(c.isSprite){ c.material.map.dispose(); c.material.dispose(); } }
     ctrMeshes=[]; const S=job.STD, F=KD.FIXED;
     const box=(x0,x1,y0,y1,z0,z1,mat,sh=true)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(Math.max(1,x1-x0)/1e3,Math.max(1,z1-z0)/1e3,Math.max(1,y1-y0)/1e3),mat);
       m.position.set((x0+x1)/2e3,(z0+z1)/2e3,(y0+y1)/2e3); m.castShadow=sh; m.receiveShadow=true; G.add(m); return m; };
     const lbox=(r,u0,u1,v0,v1,z0,z1,mat,sh)=>{ const q=KD.rectW(r,u0,u1,v0,v1); return box(q.x,q.x+q.w,q.y,q.y+q.h,z0,z1,mat,sh); };
     const W3=(r,u,v,z)=>{ const q=KD.L2W(r,u,v); return new THREE.Vector3(q[0]/1e3,z/1e3,q[1]/1e3); };
     const add=m=>{ m.castShadow=true; m.receiveShadow=true; G.add(m); return m; };
-    const edge=()=>{}; // 2026-12-01: 테두리선 대신 실제 문 틈(어두운 뒤판)과 그림자로 구분 → 도면 같은 느낌을 없앰
+    // 2026-12-01: 실사 3D는 테두리선 대신 실제 문 틈(어두운 뒤판)과 그림자로 구분. 3D 오더는 선으로 판을 구분
+    const edge=(m,lm)=>{ if(!plain) return; const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),lm); e.position.copy(m.position); G.add(e); };
     // 네 점으로 판 하나 (uv.y=0 쪽이 진함). 그림자 · 빛 번짐용
     const quad=(a,b,c,d,mat)=>{ const gm=new THREE.BufferGeometry(); gm.setAttribute('position',new THREE.Float32BufferAttribute([a,b,c,d].flatMap(p=>[p.x,p.y,p.z]),3));
       gm.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2)); gm.setIndex([0,1,2,2,1,3]); const m=new THREE.Mesh(gm,mat); m.renderOrder=2; G.add(m); return m; };
@@ -99,14 +118,16 @@ KD.view3d=function(host){
     const panel=(r,p,f,vb,vf,mat,lm)=>{ const m=lbox(r,f.u0+g,f.u1-g,vb,vf,f.z0+g,f.z1-g,mat); edge(m,lm); handle(r,p,f,vf); return m; };
     const b=KD.boundsWith(job,st);
     { const fx0=b.x0-400, fx1=b.x1+400, fy0=b.y0-150, fy1=b.y1+1400;
-      const fl=box(fx0,fx1,fy0,fy1,-20,0,mats.floor,false); mats.floor.map.repeat.set((fx1-fx0)/2400,(fy1-fy0)/1200);
+      const fl=box(fx0,fx1,fy0,fy1,-20,0,mats.floor,false); if(mats.floor.map) mats.floor.map.repeat.set((fx1-fx0)/2400,(fy1-fy0)/1200);
+      if(!plain){
       // 천장 (아래에서만 보임 → 위에서 내려다보면 사라짐) + 매입등
       const cl=new THREE.Mesh(new THREE.PlaneGeometry((fx1-fx0)/1e3,(fy1-fy0)/1e3),mats.ceil); cl.rotation.x=Math.PI/2; cl.position.set((fx0+fx1)/2e3,S.ceil/1e3,(fy0+fy1)/2e3); G.add(cl);
-      for(const r of job.runs) for(let u=600;u<r.len-200;u+=1200){ const d=add(new THREE.Mesh(new THREE.CircleGeometry(.045,24),mats.dl)); d.castShadow=false; d.rotation.x=Math.PI/2; d.position.copy(W3(r,u,S.ctrD+350,S.ceil-2)); } }
+      for(const r of job.runs) for(let u=600;u<r.len-200;u+=1200){ const d=add(new THREE.Mesh(new THREE.CircleGeometry(.045,24),mats.dl)); d.castShadow=false; d.rotation.x=Math.PI/2; d.position.copy(W3(r,u,S.ctrD+350,S.ceil-2)); } } }
     for(const r of job.runs) if(r.wall){
       const wins=job.fx.windows.filter(w=>w.run===r.id).sort((a,c)=>a.u0-c.u0); let u=-150;
       for(const w of wins){ lbox(r,u,w.u0,-120,0,0,S.ceil,mats.wall,false); lbox(r,w.u0,w.u1,-120,0,0,w.z0,mats.wall,false); lbox(r,w.u0,w.u1,-120,0,w.z1,S.ceil,mats.wall,false); lbox(r,w.u0,w.u1,-70,-60,w.z0,w.z1,mats.win,false); u=w.u1; }
       lbox(r,u,r.len+150,-120,0,0,S.ceil,mats.wall,false);
+      if(plain) continue;
       wallStrip(r,-150,r.len+150,1,0,180,fade(mats.ao,.22));                          // 벽 · 바닥 만나는 곳 그늘
       // 상판 위 벽 타일 (창문 자리는 창 아래까지만)
       for(const c of r.counters){ let pcs=[[c.u0,c.u1,S.upZ0]];
@@ -119,16 +140,16 @@ KD.view3d=function(host){
       for(const p of r.placed){
         if(p.type==='gap') continue;
         const mat=p.layer==='base'?mats.low:mats.up, carc=p.layer==='base'?mats.lowC:mats.upC, lm=p.layer==='base'?mats.lineLow:mats.lineUp, v0=p.v0, vb=v0+p.d, vf=vb+S.door;
-        if(p.type==='ep'||p.type==='filler'){ const z=p.layer==='upper'?[S.upZ0,S.upZ1]:[0,KD.zRange(S,p.layer)[1]]; lbox(r,p.u0,p.u1,v0,vf,z[0],z[1],mat); continue; } // 테두리 선 없이: 얇은 판에 선 두 줄이 붙으면 가는 줄로 보임
+        if(p.type==='ep'||p.type==='filler'){ const z=p.layer==='upper'?[S.upZ0,S.upZ1]:[0,KD.zRange(S,p.layer)[1]]; edge(lbox(r,p.u0,p.u1,v0,vf,z[0],z[1],plain?mats.ep:mat),lm); continue; } // 테두리 선 없이: 얇은 판에 선 두 줄이 붙으면 가는 줄로 보임
         const fr=KD.fronts(job,p,st.hood);
         if(p.layer!=='upper'&&!p.fridge) lbox(r,p.u0,p.u1,v0,vb-S.toeInset,0,S.toe,mats.toe);
-        if(p.layer!=='upper') flatStrip(r,p.u0,p.u1,(p.fridge?v0+p.fridge.d:vb-S.toeInset)+1,(p.fridge?v0+p.fridge.d:vf)+300,1,fade(mats.ao,.45)); // 바닥 접촉 그늘
+        if(p.layer!=='upper'&&!plain) flatStrip(r,p.u0,p.u1,(p.fridge?v0+p.fridge.d:vb-S.toeInset)+1,(p.fridge?v0+p.fridge.d:vf)+300,1,fade(mats.ao,.45)); // 바닥 접촉 그늘
         const segs=fr.filter(f=>!['open','fridge','slimhood','hoodstrip','chimney','shelf'].includes(f.k)).map(f=>[f.z0,f.z1]).sort((a,c)=>a[0]-c[0]);
         const merged=[]; for(const sg of segs){ const l=merged[merged.length-1]; if(l&&sg[0]<=l[1]+1) l[1]=Math.max(l[1],sg[1]); else merged.push([...sg]); }
         // 몸통 + 문 바로 뒤 어두운 면: 문 사이 틈이 선이 아니라 실제 그림자처럼 보이게
         for(const [z0,z1] of merged){ lbox(r,p.u0,p.u1,v0,vb-2,z0,z1,carc); lbox(r,p.u0+.5,p.u1-.5,vb-2,vb,z0+.5,z1-.5,mats.gap,false); }
         // 상부장 밑 LED: 앞쪽 아래 띠 + 벽 · 상판으로 번지는 빛
-        if(p.layer==='upper'&&p.type!=='hood'){ lbox(r,p.u0+15,p.u1-15,vb-70,vb-55,S.upZ0-4,S.upZ0,mats.led,false);
+        if(p.layer==='upper'&&p.type!=='hood'&&!plain){ lbox(r,p.u0+15,p.u1-15,vb-70,vb-55,S.upZ0-4,S.upZ0,mats.led,false);
           wallStrip(r,p.u0,p.u1,6,S.upZ0,S.baseH,fade(mats.glow,.13)); flatStrip(r,p.u0,p.u1,6,S.ctrD,S.baseH+1.5,fade(mats.glow,.08)); }
         for(const f of fr){
           if(['door','drawer','pull','lift','panel'].includes(f.k)) panel(r,p,f,vb,vf,mat,lm);
@@ -153,7 +174,8 @@ KD.view3d=function(host){
         const z0=S.baseZ1, z1=S.baseH, hs=[...c.holes].sort((a,d)=>a.u0-d.u0); let u=c.u0; const pcs=[];
         for(const h of hs){ pcs.push([u,h.u0,c.v0,c.v1],[h.u0,h.u1,c.v0,h.v0],[h.u0,h.u1,h.v1,c.v1]); u=h.u1; }
         pcs.push([u,c.u1,c.v0,c.v1]);
-        for(const [a,e,f,h] of pcs){ if(e-a<1||h-f<1) continue; const m=M({roughness:.32,clearcoat:.35,clearcoatRoughness:.2}); edge(lbox(r,a,e,f,h,z0,z1,m),mats.ctrLine); ctrMeshes.push({m,w:e-a,d:h-f}); }
+        for(const [a,e,f,h] of pcs){ if(e-a<1||h-f<1) continue; if(plain){ edge(lbox(r,a,e,f,h,z0,z1,mats.ctr),mats.ctrLine); continue; }
+          const m=M({roughness:.32,clearcoat:.35,clearcoatRoughness:.2}); lbox(r,a,e,f,h,z0,z1,m); ctrMeshes.push({m,w:e-a,d:h-f}); }
         for(const h of hs){ const t=8, bz=z0-210;
           lbox(r,h.u0,h.u1,h.v0,h.v1,bz,bz+t,mats.steel); lbox(r,h.u0,h.u0+t,h.v0,h.v1,bz,z1-1,mats.steel); lbox(r,h.u1-t,h.u1,h.v0,h.v1,bz,z1-1,mats.steel);
           lbox(r,h.u0,h.u1,h.v0,h.v0+t,bz,z1-1,mats.steel); lbox(r,h.u0,h.u1,h.v1-t,h.v1,bz,z1-1,mats.steel); }
@@ -195,6 +217,28 @@ KD.view3d=function(host){
       const v=add(new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.06,24),mats.white)); v.rotation.x=Math.PI/2; v.position.copy(W3(r,gs.u,50,gs.z));
       if(gs.pipe){ const p=add(new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,(S.ceil-gs.z)/1e3,12),mats.gas)); p.position.copy(W3(r,gs.u,25,(S.ceil+gs.z)/2)); }
       add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([W3(r,gs.u,50,gs.z-40),W3(r,gs.u,55,S.baseH+50),W3(r,gs.u,60,S.baseH+2)]),16,.008,8),mats.toe)); }
+    if(plain){ /* 3D 오더: 장마다 이름 · 가로 × 세로, 벽 전체 길이, 높이 구성 */
+      const sh=KD.slotHeights(S), zMid={base:(S.toe+S.baseZ1)/2, upper:(S.upZ0+S.upZ1)/2, tall:1300}, zLow={base:S.toe+90, upper:S.upZ0+90, tall:S.toe+90};
+      for(const r of job.runs){ let front=0;
+        for(const p of r.placed){ if(p.type==='gap') continue; const vf=p.v0+p.d+S.door, L=p.layer||'base';
+          // 코너장은 막힌 쪽 말고 문이 보이는 쪽 가운데에 (옆 벽 글자와 안 겹치게)
+          const fd=KD.fronts(job,p,st.hood).filter(x=>x.k!=='blind'), blind=KD.fronts(job,p,st.hood).some(x=>x.k==='blind'), u=blind&&fd.length?(Math.min(...fd.map(x=>x.u0))+Math.max(...fd.map(x=>x.u1)))/2:(p.u0+p.u1)/2;
+          if(L!=='upper') front=Math.max(front,p.fridge?p.v0+p.fridge.d:vf);
+          const name=p.type==='hood'?KD.HOOD_NAME[st.hood]:String(p.label||'').replace(/ \(.*\)/,'');
+          if(p.type==='ep'||p.type==='filler'){ tag([`${name.replace(/ ?\(.*$/,'')} ${p.w}`],W3(r,u,vf+60,zLow[L]),{size:.7,line:'#7a8a92'}); continue; }
+          const sz=Math.max(.75,Math.min(1.1,p.w/450)), H=p.fridge?null:sh[L]?.h;
+          tag([H?`${p.w} × ${Math.round(H)}`:`${p.w}`, name+(p.d!==p.defD?` · D${p.d}`:'')],W3(r,u,vf+60,p.fridge?1200:zMid[L]),{size:sz}); }
+        // 벽 전체 길이 (바닥 앞쪽)
+        const v=front+300, z=8, a=W3(r,0,v,z), b2=W3(r,r.len,v,z);
+        dimLine([a,b2],dimMat); for(const q of [0,r.len]) dimLine([W3(r,q,v,z),W3(r,q,v,z+160)],dimMat);
+        tag([`${r.id}면 전체 ${r.len}`],W3(r,r.len/2,v,90),{size:.9,bg:'#eaf3f7'}); }
+      // 높이 구성: 첫 벽 왼쪽 끝 앞
+      const RR=KD.rulesFor?KD.rulesFor(S):null, dH=RR?{base:Math.round(sh.base.h-RR.base.top-RR.base.bottom),upper:Math.round(sh.upper.h-RR.upper.top-RR.upper.bottom)}:{};
+      const r=job.runs[0], u=-140, v=S.ctrD+120, ticks=[0,S.toe,S.baseH,S.upZ0,S.upZ1,S.ceil];
+      dimLine([W3(r,u,v,0),W3(r,u,v,S.ceil)],dimMat); for(const z of ticks) dimLine([W3(r,u-50,v,z),W3(r,u+50,v,z)],dimMat);
+      const seg=[[0,S.toe,`걸레받이 ${S.toe}`],[S.toe,S.baseZ1,`하부장 ${Math.round(sh.base.h)}${dH.base?` · 문 ${dH.base}`:''}`],[S.baseZ1,S.baseH,`상판 ${S.ctrT}`],[S.baseH,S.upZ0,`상판 위 ${Math.round(S.upZ0-S.baseH)}`],[S.upZ0,S.upZ1,`상부장 ${S.upH}${dH.upper?` · 문 ${dH.upper}`:''}`],[S.upZ1,S.ceil,`몰딩 ${S.mold}`]];
+      for(const [z0,z1,t] of seg) if(z1-z0>0) tag([t],W3(r,u-260,v,(z0+z1)/2),{size:.6});
+      tag([`천장 ${S.ceil}`],W3(r,u-260,v,S.ceil+90),{size:.7,bg:'#eaf3f7'}); }
     apply(st);
     // 카메라: 방 앞쪽 왼편 위에서 전체가 보이게
     const cx=(b.x0+b.x1)/2e3, cz=(b.y0+b.y1)/2e3, span=Math.max(b.x1-b.x0,b.y1-b.y0)/1e3;
@@ -203,6 +247,11 @@ KD.view3d=function(host){
     const asp=host.clientWidth&&host.clientHeight?host.clientWidth/host.clientHeight:1.6, far=Math.max(1,1.5/asp);
     const up=isl?.45:0; // 아일랜드가 있으면 조금 더 위에서 내려다봐 뒤쪽 하부장이 보이게
     if(!fitted){ camera.position.set(cx-span*.3*far,1.65+up+span*.04*far,cz*.8+(b.y1/1e3-cz*.8+span*.65+.7)*far); fitted=true; }
+    // 3D 오더로 바뀔 때: 모든 벽 앞면이 보이게 벽 바깥 방향(법선) 평균 쪽 위에서 비스듬히. 돌아오면 원래 시점
+    if(plain!==camMode){ camMode=plain;
+      if(plain){ saved={p:camera.position.clone(),t:controls.target.clone()}; let nx=0,nz=0; for(const r of job.runs){ const a=W3(r,0,0,0), c=W3(r,0,1000,0); nx+=c.x-a.x; nz+=c.z-a.z; }
+        const n=Math.hypot(nx,nz)||1, d=span*.85+1.3; controls.target.set(cx,1.05,cz); camera.position.set(cx+nx/n*d,2.6+span*.12,cz+nz/n*d); }
+      else if(saved){ camera.position.copy(saved.p); controls.target.copy(saved.t); } }
   }
   function setFin(mat,carc,line,f){ mat.color.set(f.color).convertSRGBToLinear(); mat.roughness=f.rough; mat.clearcoat=f.cc; mat.clearcoatRoughness=.04; mat.needsUpdate=true;
     carc.color.set(f.color).convertSRGBToLinear().multiplyScalar(.86); carc.roughness=Math.max(.35,f.rough); carc.needsUpdate=true; // 옆판 · 밑판은 문과 같은 색 (어두운 몸통은 그림 같아 보임)
@@ -229,6 +278,6 @@ KD.view3d=function(host){
   }
   function resetView(){ fitted=false; }
   function setView(p,t){ camera.position.set(...p); controls.target.set(...t); fitted=true; }
-  return {build,apply,snapshot,capture,resetView,setView};
+  return {build,apply,snapshot,capture,resetView,setView,isPlain:()=>plain};
 };
 })(window.KD = window.KD || {});

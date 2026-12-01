@@ -22,7 +22,8 @@ KD.makeSTD=function(S,W=[]){
   const F=KD.FIXED, sd={...KD.DEFAULT_STD}; for(const k in (S.std||{})){ const n=num(S.std[k]); if(n) sd[k]=n; }
   const ceil=num(S.ceil); if(!ceil) W.push(`천장고가 없어 ${sd.ceil}으로 그렸어요.`);
   const STD={ceil:ceil||sd.ceil, mold:sd.mold, upH:sd.upH, toe:sd.toe, ctrT:F.ctrT, door:F.door, gap:F.gap, toeInset:F.toeInset,
-    ctrD:sd.ctrD, upD:sd.upD, tallD:sd.ctrD-F.overhang-F.door, baseZ1:sd.baseH-F.ctrT, baseH:sd.baseH};
+    ctrD:sd.ctrD, upD:sd.upD, tallD:sd.ctrD-F.overhang-F.door, baseZ1:sd.baseH-F.ctrT, baseH:sd.baseH,
+    upDoorH:sd.upDoorH||0, baseDoorH:sd.baseDoorH||0}; // 문 높이: 양식에 적었으면 문짝 오더가 이 값을 씀 (비면 계산)
   STD.upZ1=STD.ceil-STD.mold; STD.upZ0=STD.upZ1-STD.upH;
   return STD;
 };
