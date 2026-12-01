@@ -234,39 +234,30 @@ KD.view3d=function(host){
           ln(mode==='air'?[W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]:[W3(r,u-22,v-22,z),W3(r,u+22,v+22,z)]); }
         let s=0; for(let i=0;i<us.length-1;i++){ const w=us[i+1]-us[i], o=ov&&ov.get(us[i]+'-'+us[i+1]), t=o?o.t:String(w), sm=w<170&&!o, lift=sm&&(s++%2)?95:0, um=(us[i]+us[i+1])/2;
           if(inBlk(r,um,v,blk)||!t) continue;
-          ftext(r,t,um,v+(mode==='floor'?4:2),z+48+lift+(sm?0:6),o&&o.small?50:sm?55:72,o&&o.c?{c:o.c}:{}); } };
-      // 코너장: 옆 벽에 가려 칸 숫자(1030 등)가 안 보이므로, 보이는 문 자리를 따로 끊고 실제 문짝 가로(오더 값)를 적는다
+          ftext(r,t,um,v+(mode==='floor'?4:2),z+48+lift+(sm?0:6),o&&o.small?50:sm?60:95,o&&o.c?{c:o.c,w:800}:{c:"#111",w:800}); } };
+      // 3D 오더 (v0.24): 장 칸 숫자는 안 쓴다(업자가 문 크기로 착각). 문 · 서랍 · 플랩마다 문짝 오더의 실제 가로 × 세로를 앞면에 크게.
+      // 남기는 치수: 벽 전체 길이(바닥), 높이(문 610 · 문 795), EP · 휠라 폭
       const ord=KD.doorOrder?KD.doorOrder(job,st):null;
-      const corners=(r,layers)=>{ const pts=[], ov=new Map();
-        for(const p of r.placed){ if(!layers.includes(p.layer)) continue; const all=KD.fronts(job,p,st.hood); if(!all.some(x=>x.k==='blind')) continue;
-          const fd=all.filter(x=>['door','drawer','lift','pull'].includes(x.k)); if(!fd.length) continue;
-          const a=Math.round(p.u0), b=Math.round(p.u1), d0=Math.round(Math.min(...fd.map(x=>x.u0))), d1=Math.round(Math.max(...fd.map(x=>x.u1)));
-          const ws=ord?[...new Set(ord.rows.filter(d=>d.p===p).map(d=>KD.fmtmm(d.W)))]:[];
-          pts.push(d0,d1); ov.set(d0+'-'+d1,{t:ws.length?`문 ${ws.join(' + ')}`:String(d1-d0),c:'#9a3412'});
-          if(d0>a) ov.set(a+'-'+d0,{t:''}); if(d1<b) ov.set(d1+'-'+b,{t:''}); /* 가린 부분은 숫자 없이 */ }
-        return {pts,ov}; };
+      const nw=s=>[...String(s)].reduce((a,ch)=>a+(/[0-9]/.test(ch)?.58:/[×x ]/.test(ch)?.5:1),0); // 글자 폭(글자 높이 배수)
       let r0=null, f0=0;
-      for(const r of job.runs){ let front=0; const [a1,a2]=r.range||[0,r.len];
+      for(const r of job.runs){ let front=0;
         for(const p of r.placed){ if(p.type==='gap') continue; const vf=p.v0+p.d+S.door, L=p.layer||'base';
           if(L!=='upper') front=Math.max(front,p.fridge?p.v0+p.fridge.d:vf);
-          if(p.type==='ep'||p.type==='filler') continue;
-          // 장 이름: 문 앞면 가운데 (코너장은 문이 보이는 쪽 가운데)
-          const all=KD.fronts(job,p,st.hood), fd=all.filter(x=>x.k!=='blind'), u=all.some(x=>x.k==='blind')&&fd.length?(Math.min(...fd.map(x=>x.u0))+Math.max(...fd.map(x=>x.u1)))/2:(p.u0+p.u1)/2;
-          const name=p.fridge?'냉장고 자리':p.type==='hood'?KD.HOOD_NAME[st.hood]:String(p.label||'').replace(/ \(.*\)/,'');
-          const z=p.fridge?1300:L==='upper'?(S.upZ0+S.upZ1)/2:L==='tall'?1300:(S.toe+S.baseZ1)/2;
           const fv=(p.fridge?p.v0+p.fridge.d:vf)+3;
-          if(all.some(x=>x.k==='blind')&&fd.length&&ord){ // 코너장: 문 앞면에 실제 문짝 가로 · 세로를 크게
-            const ds=ord.rows.filter(d=>d.p===p); ftext(r,name,u,fv,z+70,52,{c:'#2f3d42',w:600});
-            if(ds.length) ftext(r,`문 ${[...new Set(ds.map(d=>KD.fmtmm(d.W)))].join(' + ')}`,u,fv,z-40,Math.min(95,(Math.max(...fd.map(x=>x.u1))-Math.min(...fd.map(x=>x.u0)))/3.4),{c:'#9a3412',w:700});
-            continue; }
-          ftext(r,name+(p.d!==p.defD?` · D${p.d}`:''),u,fv,z,Math.min(66,p.w/4.5),{c:'#2f3d42',w:600}); }
-        // 상부: 상부장 위 공중 / 하부 · 전체: 바닥 앞쪽 (입면도와 같은 숫자)
-        const hasUp=r.placed.some(p=>p.layer==='upper'), upF=S.upD+S.door+40;
-        const cu=corners(r,['upper']), cb=corners(r,['base']);
-        if(hasUp) chain(r,[...r.upperPts,...r.placed.filter(p=>p.layer==='tall').flatMap(p=>[p.u0,p.u1]),...cu.pts],upF,S.ceil+110,'air',S.upZ1,cu.ov);
-        const blk=r0?(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))(KD.rectW(r0,(r0.range||[0])[0]-50,(r0.range||[0,r0.len])[1]+50,-150,f0+520)):null;
-        chain(r,[...r.basePts,a2,...cb.pts],front+170,2,'floor',front,cb.ov,blk);
-        chain(r,[0,r.len],front+430,2,'floor',front+170,null,blk);
+          if(p.type==='ep'||p.type==='filler'){ const z=L==='upper'?(S.upZ0+S.upZ1)/2:L==='tall'?1300:(S.toe+S.baseZ1)/2;
+            ftext(r,`${p.type==='ep'?'EP':'휠라'} ${Math.round(p.w)}`,(p.u0+p.u1)/2,fv+2,z,58,{rot:Math.PI/2,c:'#111',w:800}); continue; }
+          const ds=ord?ord.rows.filter(d=>d.p===p):[];
+          if(!ds.length){ const name=p.fridge?'냉장고 자리':String(p.label||'').replace(/ \(.*\)/,'');
+            ftext(r,name,(p.u0+p.u1)/2,fv,p.fridge||L==='tall'?1300:L==='upper'?(S.upZ0+S.upZ1)/2:(S.toe+S.baseZ1)/2,Math.min(70,p.w/5),{c:'#2f3d42',w:600}); continue; }
+          for(const d of ds){ const f=d.f; let z0=f.z0, z1=f.z1; const near=(a,b)=>Math.abs(a-b)<2;
+            if(DH&&L==='base'&&near(z0,S.toe)&&near(z1,S.baseZ1)) z1=S.toe+DH.base;
+            if(DH&&L==='upper'&&near(z0,S.upZ0)&&near(z1,S.upZ1)) z0=S.upZ1-DH.upper;
+            const fw=f.u1-f.u0-24, fh=z1-z0, u=(f.u0+f.u1)/2, zm=(z0+z1)/2, t1=KD.fmtmm(d.W), t2='× '+KD.fmtmm(d.H);
+            const h1=Math.max(34,Math.min(150,fw/nw(t1),fh/2.6)), h2=Math.max(30,Math.min(h1*.82,fw/nw(t2)));
+            const col=d.edited?'#c2410c':'#111';
+            ftext(r,t1,u,fv+2,zm+h1*.55,h1,{c:col,w:800}); ftext(r,t2,u,fv+2,zm-h2*.7,h2,{c:col,w:800}); } }
+        const blk=r0?(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))(KD.rectW(r0,(r0.range||[0])[0]-50,(r0.range||[0,r0.len])[1]+50,-150,f0+420)):null;
+        chain(r,[0,r.len],front+220,2,'floor',front,null,blk);
         if(!r0){ r0=r; f0=front; } }
       // 높이: 첫 벽 왼쪽 끝 바깥에 세로 치수 (입면도 오른쪽 치수와 같은 숫자)
       // 문짝 높이로 끊는다: 걸레받이 / 하부 문(610) / 찬넬 + 상판 / 상판 위 / 상부 문(795, 장 아래로 내려옴) / 몰딩
@@ -289,7 +280,7 @@ KD.view3d=function(host){
     // 3D 오더로 바뀔 때: 모든 벽 앞면이 보이게 벽 바깥 방향(법선) 평균 쪽 위에서 비스듬히. 돌아오면 원래 시점
     if(plain!==camMode){ camMode=plain;
       if(plain){ saved={p:camera.position.clone(),t:controls.target.clone()}; let nx=0,nz=0; for(const r of job.runs){ const a=W3(r,0,0,0), c=W3(r,0,1000,0); nx+=c.x-a.x; nz+=c.z-a.z; }
-        const n=Math.hypot(nx,nz)||1, d=span*1.0+1.7; controls.target.set(cx,1.2,cz); camera.position.set(cx+nx/n*d,2.6+span*.12,cz+nz/n*d); }
+        const n=Math.hypot(nx,nz)||1, d=(span*1.0+1.7)*Math.max(1,1.45/asp); controls.target.set(cx,1.2,cz); camera.position.set(cx+nx/n*d,2.6+span*.12,cz+nz/n*d); }
       else if(saved){ camera.position.copy(saved.p); controls.target.copy(saved.t); } }
   }
   function setFin(mat,carc,line,f){ mat.color.set(f.color).convertSRGBToLinear(); mat.roughness=f.rough; mat.clearcoat=f.cc; mat.clearcoatRoughness=.04; mat.needsUpdate=true;

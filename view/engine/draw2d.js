@@ -242,7 +242,7 @@ KD.draw2d=function(job,st){
     const bs=(id?[id]:job.runs.map(r=>r.id)).map(elevBody), W=Math.max(...bs.map(b=>b.W));
     let y=0, s=''; bs.forEach((b,i)=>{ if(i) y+=150; s+=`<g transform="translate(${-b.x0} ${y+900})">${b.s}</g>`; y+=b.h; });
     const nb=notesBox(job,st,50,W-100), HH=y+200+nb.h;
-    return `<svg${bs.length>1?" data-stack":""} viewBox="0 0 ${W} ${HH}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${HH}" fill="#fbfaf6"/>${defs(st)}${s}${nb.svg(HH-200-nb.h)}${footer(job,st,50,HH-200,W-100)}</svg>`;
+    return `<svg${bs.length>1?' data-stack="1"':""} viewBox="0 0 ${W} ${HH}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${HH}" fill="#fbfaf6"/>${defs(st)}${s}${nb.svg(HH-200-nb.h)}${footer(job,st,50,HH-200,W-100)}</svg>`;
   }
   return {plan,elev};
 };
