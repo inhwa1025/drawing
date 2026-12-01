@@ -150,7 +150,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
  * 업자 피드백으로 가장 자주 바뀌는 파일. 새 색상/상판/가전/모듈 종류는 여기에 추가한다.
  * 양식(kitchen-form.html)의 선택지 이름과 글자 하나까지 같아야 연결된다. */
 (function(KD){
-KD.VERSION='0.17';
+KD.VERSION='0.18';
 
 /* 업자 기본 치수. 양식의 '기본 높이 · 깊이'가 있으면 그 값이 우선 */
 KD.DEFAULT_STD = {baseH:850, toe:100, upH:750, mold:60, ctrD:600, upD:300, ceil:2300};
@@ -327,6 +327,12 @@ KD.fromForm=function(S){
     if(sp.type==='door'&&num(m.w)>STD.upD+F.door+200){ autoCornerUp.add(m); W.push(`${t.id}벽 상부 ${num(m.w)}이 코너에 들어가 코너장(앞 ${STD.upD+F.door} 막힘)으로 그렸어요.`); }
     if(t.kind==='left'&&(sp.type==='corner'||autoCornerUp.has(m))) A.upStartU=uGap;
   }
+  // 업자 관례 (2026-12-01 외간1길): A벽 상부가 코너까지 차면(코너장이 A벽 상부 끝) 꺾인 벽 상부 목록은
+  // 'A벽 상부장 깊이(300)' 다음부터 잰다. 하부는 그대로 벽 처음부터(코너장 1030 등). 상부와 하부 기준이 다르다
+  if(!upNear&&Math.abs(uGap)<STD.upD-10){ const la=upOf(A);
+    for(const t of [right,left].filter(Boolean)){ if(!upOf(t).length) continue;
+      const am=t.kind==='right'?la[la.length-1]:la[0], off=(am&&num(am.d))||STD.upD;
+      if(t.kind==='right') t.upStartU=off; else t.upEndCut=off; } }
 
   for(const r of runs){
     const bodyD=r.ctrD-r.ledge-F.door-F.overhang; r.baseD=bodyD; r.placed=[]; r.basePts=[0];
@@ -356,11 +362,18 @@ KD.fromForm=function(S){
     r.baseSum=u;
     const talls=r.placed.filter(p=>p.layer==='tall').map(p=>[p.u0,p.u1]);
     const free=x=>{ let mv=true; while(mv){ mv=false; for(const [a,b] of talls) if(x>=a-.5&&x<b-.5){ x=b; mv=true; } } return x; };
+    // 목록이 키큰장 위 칸까지 포함해 벽 끝까지 적힌 경우(합계 ≈ 벽): 키큰장을 건너뛰지 않고, 키큰장 안에 들어가는 상부(위 칸 · EP)는 키큰장에 합친다
+    const upList=(r.src.upper||[]).filter(m=>num(m.w)), upTot=upList.reduce((a,m)=>a+num(m.w),0), upEndAt=r.len-(r.upEndCut||0);
+    const tallM=[]; for(const [a,b] of [...talls].sort((x,y)=>x[0]-y[0])){ const l=tallM[tallM.length-1]; if(l&&a<=l[1]+1) l[1]=Math.max(l[1],b); else tallM.push([a,b]); }
+    const fullUp=talls.length&&Math.abs(upEndAt-((r.upStartU||0)+upTot))<=60;
     let uu=r.upStartU||0; r.upperSum=0; r.upperPts=[];
     (r.src.upper||[]).filter(m=>num(m.w)).forEach((m,i)=>{
       const w=num(m.w); let spec=autoCornerUp.has(m)?KD.UPPER_TYPES['코너장']:KD.UPPER_TYPES[m.t];
       if(!spec){ W.push(`${r.id}벽 상부 ${i+1}번(${w})에 종류가 없어 문으로 그렸어요.`); spec={type:'door'}; }
-      uu=free(uu); const d=num(m.d)||spec.d||STD.upD;
+      if(!fullUp) uu=free(uu); const d=num(m.d)||spec.d||STD.upD;
+      if(fullUp){ const inT=tallM.find(([a,b])=>uu>=a-1&&uu+w<=b+1), part=!inT&&tallM.find(([a,b])=>uu<b-1&&uu+w>a+1);
+        if(inT){ if(spec.type!=='ep'&&spec.type!=='filler') W.push(`${r.id}벽 상부 ${w}${num(m.d)?' D'+num(m.d):''}은 키큰장 위 칸이라 키큰장에 합쳐 그렸어요.`); r.upperPts.push(uu,uu+w); uu+=w; r.upperSum+=w; return; }
+        if(part) W.push(`${r.id}벽 상부 ${i+1}번(${w})이 키큰장(${part[0]}~${part[1]})과 ${Math.round(Math.min(uu+w,part[1])-Math.max(uu,part[0]))} 겹쳐요. 상부 목록 앞쪽에 EP · 휠라가 빠졌는지 확인하세요.`); }
       const up={idx:i+1,layer:'upper',type:spec.type,n:spec.n,w,u0:uu,u1:uu+w,label:autoCornerUp.has(m)?'코너장':m.t||'문',v0:0,d,defD:STD.upD,...(m.h==='L'||m.h==='R'?{hinge:m.h}:{}),...(Array.isArray(m.dw)?{dw:m.dw}:{})};
       if(spec.type==='corner'){ // 상부 코너장: 다른 벽 상부장(깊이+문)에 가려지는 만큼 막힘
         const hid=STD.upD+F.door;
@@ -836,11 +849,11 @@ KD.checks=function(job,st){
       else out.push({ok:false,t:`${r.id}벽 하부 합계 ${r.baseSum} / 벽 ${r.len} → ${d>0?d+' 남음':(-d)+' 넘침'}`});
     }
     if(r.upperSum){
-      const du=r.len-r.upperEnd; let allow=[];
+      const du=r.len-(r.upEndCut||0)-r.upperEnd; let allow=[]; const off=r.upStartU&&r.kind!=='main'?` (A면 상부 깊이 ${r.upStartU}부터)`:r.upEndCut?` (A면 상부 깊이 ${r.upEndCut} 빼고)`:'';
       if(r.kind==='main'){ if(right&&right.placed.some(p=>p.layer==='upper'&&p.u0<1)) allow=[S.upD+D,S.upD]; }
-      if(du===0) out.push({ok:true,t:`${r.id}벽 상부장 끝 = 벽 끝 ${r.len}`});
+      if(du===0) out.push({ok:true,t:`${r.id}벽 상부장 끝 = 벽 끝 ${r.len}${off}`});
       else if(du>0&&allow.includes(du)) out.push({ok:true,t:`${r.id}벽 상부장 ${r.upperEnd} + 코너 겹침 ${du} = 벽 ${r.len}`});
-      else out.push({ok:false,t:`${r.id}벽 상부장 끝 ${r.upperEnd} / 벽 ${r.len} → ${du>0?du+' 남음':(-du)+' 넘침'}`});
+      else out.push({ok:false,t:`${r.id}벽 상부장 끝 ${r.upperEnd} / 벽 ${r.len}${off} → ${du>0?du+' 남음':(-du)+' 넘침'}`});
     }
     for(const p of r.placed) if(p.type==='corner'&&p.blind) out.push({ok:true,t:`${r.id}벽 ${p.layer==='upper'?'상부 ':''}코너장 ${p.w} 중 ${p.blind}는 ${p.layer==='upper'?'옆 벽 상부장에 가려짐':(r.kind==='main'?'꺾인 벽':'A벽')+' 상판 밑'} (막힘), 문 ${p.w-p.blind}`});
   }
@@ -1090,6 +1103,12 @@ const memoHintHTML=t=>memoHints(t).map(h=>`<div class="mh"><span>${esc(h.msg)}</
 function sumHTML(wi,kind){ const w=S.walls[wi], s=sumOf(w[kind]), L=parseInt(w.len)||0;
   if(!s) return `<span class="sum">합계 0</span>`;
   if(!L) return `<span class="sum warn">합계 ${s} · 벽 길이를 적어주세요</span>`;
+  // 꺾인 벽 상부: A벽 상부가 코너까지 차면 'A벽 상부장 깊이(300)' 다음부터 잰다 (업자 관례, 2026-12-01). 하부는 벽 처음부터
+  if(kind==='upper'&&wi>0&&/오른쪽|왼쪽/.test(w.pos||'')){ const A=S.walls[0], al=(A.upper||[]).filter(q=>parseInt(q.w)>0), aL=parseInt(A.len)||0, aS=sumOf(al);
+    if(aL&&aS&&Math.abs(aL-aS)<280){ const am=/오른쪽/.test(w.pos)?al[al.length-1]:al[0], off=parseInt(am&&am.d)||parseInt(S.std.upD)||300, ts=tallSpan(w);
+      const d=L-off-s, d2=L-off-ts-s, txt=`합계 ${s} + A면 상부 깊이 ${off} = ${s+off} / 벽 ${L}`;
+      if(d===0||d2===0) return `<span class="sum ok">${txt}${d2===0&&ts?` (키큰장 ${ts} 제외)`:''} ✓</span>`;
+      return `<span class="sum warn">${txt} · ${d>0?d+' 남음':(-d)+' 넘침'}${d===20?' — 맨 앞 EP 20 빠졌나요?':''}</span>`; } }
   if(kind==='upper'){ const ts=tallSpan(w), av=L-ts, d=av-s, note=ts?` (키큰장 ${ts} 제외)`:'';
     if(d===0) return `<span class="sum ok">합계 ${s} / ${av}${note} ✓</span>`;
     if(d>=280&&d<=340) return `<span class="sum ok">합계 ${s} / ${av}${note} · ${d} 남음 — 코너 겹침이면 정상</span>`;
@@ -1225,7 +1244,7 @@ function wallHTML(w,wi){
     <div class="grid3">${inp(`walls.${wi}.ctrD`,'상판 깊이 (다를 때만)',{num:1,ph:'기본값'})}${inp(`walls.${wi}.ledge`,'보조대 (뒤 턱) 폭',{num:1,ph:'없음'})}${/맞은편|대면/.test(w.pos||'')?inp(`walls.${wi}.aisle`,'통로 폭',{num:1,ph:'1100'}):''}</div>
     <div class="mods"><div class="mods-h"><span>하부장 · 키큰장 <small style="font-weight:400;color:var(--muted)">왼쪽부터</small></span><span id="sum-${wi}-base">${sumHTML(wi,'base')}</span></div>
       ${modRows(wi,'base')}<button class="btn add" type="button" data-add="${wi}.base">+ 하부 모듈 추가</button>${pvBox(wi,'base')}</div>
-    <div class="mods"><div class="mods-h"><span>상부장 <small style="font-weight:400;color:var(--muted)">왼쪽부터 · 냉장고장·키큰장 위는 빼고 · 깊이는 다를 때만</small></span><span id="sum-${wi}-upper">${sumHTML(wi,'upper')}</span></div>
+    <div class="mods"><div class="mods-h"><span>상부장 <small style="font-weight:400;color:var(--muted)">왼쪽부터 · 꺾인 벽은 A벽 상부장 깊이(300) 다음부터 · 키큰장 위는 빼도 되고 적어도 돼요 · 깊이는 다를 때만</small></span><span id="sum-${wi}-upper">${sumHTML(wi,'upper')}</span></div>
       ${modRows(wi,'upper')}<button class="btn add" type="button" data-add="${wi}.upper">+ 상부 모듈 추가</button>${pvBox(wi,'upper')}</div>
     <label class="f" for="wm${wi}"><span>이 벽 메모 — 참고용, 도면에 안 들어가요 (기둥, 콘센트, 배관 등)</span><textarea id="wm${wi}" data-k="walls.${wi}.memo" placeholder="장 종류는 위 목록에서 고르세요">${esc(w.memo)}</textarea></label><div class="mhint" id="mh-${wi}">${memoHintHTML(w.memo)}</div>
   </div>`;

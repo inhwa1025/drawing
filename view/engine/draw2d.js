@@ -192,6 +192,8 @@ KD.draw2d=function(job,st){
           s+=`<text class="lb2" x="${f.u1+20}" y="${q.y+q.h/2}" style="text-anchor:start">${f.app==='micro'?'렌지 자리':'밥솥 자리'}</text>`; continue; }
         if(f.k==='shelf'){ s+=R(q,`fill="#e4e1da" class="ln"`)+`<line x1="${q.x}" y1="${q.y+q.h/2}" x2="${q.x+q.w}" y2="${q.y+q.h/2}" class="ln"/>`; continue; }
         if(f.k==='oven'){ s+=R(q,`fill="${INK}"`)+R({x:q.x+4,y:q.y+4,w:q.w-8,h:q.h-8},`fill="${colOf(p)}"`)+R({x:q.x+30,y:q.y+30,w:q.w-60,h:q.h-60},`fill="#1f2123"`); continue; }
+        // EP · 휠라는 문짝이 아니라 판: 진한 틈 없이 같은 색으로 (20mm에 틈을 그리면 검은 줄처럼 보인다는 피드백 2026-12-01)
+        if(f.k==='panel'&&(p.type==='ep'||p.type==='filler')){ s+=R(q,`fill="${colOf(p)}" stroke="#b4bbbe" stroke-width="1.5"`); continue; }
         // 문짝마다 진한 틈(줄눈)이 보이게: 뒤에 진한 바탕, 그 위에 4mm 안쪽으로 문짝
         const qi={x:q.x+4,y:q.y+4,w:q.w-8,h:q.h-8};
         s+=R(q,`fill="${INK}"`)+R(qi,`fill="${colOf(p)}" stroke="${INK}" stroke-width="3"`); if(glossOf(p)) s+=R(qi,`fill="url(#gloss)"`);

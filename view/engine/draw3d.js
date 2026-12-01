@@ -72,7 +72,7 @@ KD.view3d=function(host){
       for(const p of r.placed){
         if(p.type==='gap') continue;
         const mat=p.layer==='base'?mats.low:mats.up, carc=p.layer==='base'?mats.lowC:mats.upC, lm=p.layer==='base'?mats.lineLow:mats.lineUp, v0=p.v0, vb=v0+p.d, vf=vb+S.door;
-        if(p.type==='ep'||p.type==='filler'){ const z=p.layer==='upper'?[S.upZ0,S.upZ1]:[0,KD.zRange(S,p.layer)[1]]; edge(lbox(r,p.u0,p.u1,v0,vf,z[0],z[1],mat),lm); continue; }
+        if(p.type==='ep'||p.type==='filler'){ const z=p.layer==='upper'?[S.upZ0,S.upZ1]:[0,KD.zRange(S,p.layer)[1]]; lbox(r,p.u0,p.u1,v0,vf,z[0],z[1],mat); continue; } // 테두리 선 없이: 얇은 판에 선 두 줄이 붙으면 가는 줄로 보임
         const fr=KD.fronts(job,p,st.hood);
         if(p.layer!=='upper'&&!p.fridge) lbox(r,p.u0,p.u1,v0,vb-S.toeInset,0,S.toe,mats.toe);
         const segs=fr.filter(f=>!['open','fridge','slimhood','hoodstrip','chimney','shelf'].includes(f.k)).map(f=>[f.z0,f.z1]).sort((a,c)=>a[0]-c[0]);

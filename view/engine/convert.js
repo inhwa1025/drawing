@@ -77,6 +77,12 @@ KD.fromForm=function(S){
     if(sp.type==='door'&&num(m.w)>STD.upD+F.door+200){ autoCornerUp.add(m); W.push(`${t.id}벽 상부 ${num(m.w)}이 코너에 들어가 코너장(앞 ${STD.upD+F.door} 막힘)으로 그렸어요.`); }
     if(t.kind==='left'&&(sp.type==='corner'||autoCornerUp.has(m))) A.upStartU=uGap;
   }
+  // 업자 관례 (2026-12-01 외간1길): A벽 상부가 코너까지 차면(코너장이 A벽 상부 끝) 꺾인 벽 상부 목록은
+  // 'A벽 상부장 깊이(300)' 다음부터 잰다. 하부는 그대로 벽 처음부터(코너장 1030 등). 상부와 하부 기준이 다르다
+  if(!upNear&&Math.abs(uGap)<STD.upD-10){ const la=upOf(A);
+    for(const t of [right,left].filter(Boolean)){ if(!upOf(t).length) continue;
+      const am=t.kind==='right'?la[la.length-1]:la[0], off=(am&&num(am.d))||STD.upD;
+      if(t.kind==='right') t.upStartU=off; else t.upEndCut=off; } }
 
   for(const r of runs){
     const bodyD=r.ctrD-r.ledge-F.door-F.overhang; r.baseD=bodyD; r.placed=[]; r.basePts=[0];
@@ -106,11 +112,18 @@ KD.fromForm=function(S){
     r.baseSum=u;
     const talls=r.placed.filter(p=>p.layer==='tall').map(p=>[p.u0,p.u1]);
     const free=x=>{ let mv=true; while(mv){ mv=false; for(const [a,b] of talls) if(x>=a-.5&&x<b-.5){ x=b; mv=true; } } return x; };
+    // 목록이 키큰장 위 칸까지 포함해 벽 끝까지 적힌 경우(합계 ≈ 벽): 키큰장을 건너뛰지 않고, 키큰장 안에 들어가는 상부(위 칸 · EP)는 키큰장에 합친다
+    const upList=(r.src.upper||[]).filter(m=>num(m.w)), upTot=upList.reduce((a,m)=>a+num(m.w),0), upEndAt=r.len-(r.upEndCut||0);
+    const tallM=[]; for(const [a,b] of [...talls].sort((x,y)=>x[0]-y[0])){ const l=tallM[tallM.length-1]; if(l&&a<=l[1]+1) l[1]=Math.max(l[1],b); else tallM.push([a,b]); }
+    const fullUp=talls.length&&Math.abs(upEndAt-((r.upStartU||0)+upTot))<=60;
     let uu=r.upStartU||0; r.upperSum=0; r.upperPts=[];
     (r.src.upper||[]).filter(m=>num(m.w)).forEach((m,i)=>{
       const w=num(m.w); let spec=autoCornerUp.has(m)?KD.UPPER_TYPES['코너장']:KD.UPPER_TYPES[m.t];
       if(!spec){ W.push(`${r.id}벽 상부 ${i+1}번(${w})에 종류가 없어 문으로 그렸어요.`); spec={type:'door'}; }
-      uu=free(uu); const d=num(m.d)||spec.d||STD.upD;
+      if(!fullUp) uu=free(uu); const d=num(m.d)||spec.d||STD.upD;
+      if(fullUp){ const inT=tallM.find(([a,b])=>uu>=a-1&&uu+w<=b+1), part=!inT&&tallM.find(([a,b])=>uu<b-1&&uu+w>a+1);
+        if(inT){ if(spec.type!=='ep'&&spec.type!=='filler') W.push(`${r.id}벽 상부 ${w}${num(m.d)?' D'+num(m.d):''}은 키큰장 위 칸이라 키큰장에 합쳐 그렸어요.`); r.upperPts.push(uu,uu+w); uu+=w; r.upperSum+=w; return; }
+        if(part) W.push(`${r.id}벽 상부 ${i+1}번(${w})이 키큰장(${part[0]}~${part[1]})과 ${Math.round(Math.min(uu+w,part[1])-Math.max(uu,part[0]))} 겹쳐요. 상부 목록 앞쪽에 EP · 휠라가 빠졌는지 확인하세요.`); }
       const up={idx:i+1,layer:'upper',type:spec.type,n:spec.n,w,u0:uu,u1:uu+w,label:autoCornerUp.has(m)?'코너장':m.t||'문',v0:0,d,defD:STD.upD,...(m.h==='L'||m.h==='R'?{hinge:m.h}:{}),...(Array.isArray(m.dw)?{dw:m.dw}:{})};
       if(spec.type==='corner'){ // 상부 코너장: 다른 벽 상부장(깊이+문)에 가려지는 만큼 막힘
         const hid=STD.upD+F.door;
