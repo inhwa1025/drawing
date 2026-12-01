@@ -107,7 +107,12 @@ KD.view3d=function(host){
         else { const z=high?f.z0+60:f.z1-60; lbox(r,mid-L/2,mid+L/2,vf,vf+28,z-6,z+6,mats.bar); }
       }
     };
-    const panel=(r,p,f,vb,vf,mat,lm)=>{ const m=lbox(r,f.u0+g,f.u1-g,vb,vf,f.z0+g,f.z1-g,mat); edge(m,lm); handle(r,p,f,vf); return m; };
+    // 실제 문짝 높이 (양식 기본 상부 795 · 하부 610). 3D 오더는 문을 이 높이로 그린다: 하부 문 위는 찬넬, 상부 문은 장 아래로 내려옴
+    const RR=KD.rulesFor?KD.rulesFor(S):KD.DOOR_RULES, DH=RR?{base:Math.round(S.baseZ1-S.toe-RR.base.top-RR.base.bottom),upper:Math.round(S.upH-RR.upper.top-RR.upper.bottom)}:null;
+    const panel=(r,p,f,vb,vf,mat,lm)=>{ let z0=f.z0+g, z1=f.z1-g; const near=(a,b)=>Math.abs(a-b)<2;
+      if(plain&&DH){ if(p.layer==='base'&&f.k==='door'&&near(f.z0,S.toe)&&near(f.z1,S.baseZ1)){ z1=S.toe+DH.base-g; lbox(r,f.u0+g,f.u1-g,vb-20,vb-18,z1+g,S.baseZ1,mats.groove,false); }
+        if(p.layer==='upper'&&p.type!=='hood'&&(f.k==='door'||f.k==='lift')&&near(f.z0,S.upZ0)&&near(f.z1,S.upZ1)) z0=S.upZ1-DH.upper+g; }
+      const m=lbox(r,f.u0+g,f.u1-g,vb,vf,z0,z1,mat); edge(m,lm); if(!plain) handle(r,p,f,vf); return m; };
     const b=KD.boundsWith(job,st);
     { const fx0=b.x0-400, fx1=b.x1+400, fy0=b.y0-150, fy1=b.y1+1400;
       const fl=box(fx0,fx1,fy0,fy1,-20,0,mats.floor,false); if(mats.floor.map) mats.floor.map.repeat.set((fx1-fx0)/2400,(fy1-fy0)/1200);
@@ -220,12 +225,22 @@ KD.view3d=function(host){
         const p=W3(r,u,v,z); m.position.copy(p); m.lookAt(p.clone().add(nrm(r))); if(o.rot) m.rotateZ(o.rot); m.renderOrder=5; m.userData.txt=1; G.add(m); return m; };
       const ln=(pts)=>dimLine(pts,dimMat);
       // 벽을 따라가는 치수 줄. 'air' = 벽 앞 공중(상부 위), 'floor' = 바닥 위
-      const chain=(r,us,v,z,mode,ext)=>{ us=[...new Set(us.map(Math.round))].sort((a,b)=>a-b); if(us.length<2) return;
+      const chain=(r,us,v,z,mode,ext,ov)=>{ us=[...new Set(us.map(Math.round))].sort((a,b)=>a-b); if(us.length<2) return;
         ln([W3(r,us[0],v,z),W3(r,us[us.length-1],v,z)]);
         for(const u of us){ if(mode==='air') ln([W3(r,u,v,ext),W3(r,u,v,z+40)]); else ln([W3(r,u,ext,z),W3(r,u,v+40,z)]);
           ln(mode==='air'?[W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]:[W3(r,u-22,v-22,z),W3(r,u+22,v+22,z)]); }
-        let s=0; for(let i=0;i<us.length-1;i++){ const w=us[i+1]-us[i], sm=w<170, lift=sm&&(s++%2)?95:0;
-          ftext(r,String(w),(us[i]+us[i+1])/2,v+(mode==='floor'?4:2),z+48+lift+(sm?0:6),sm?55:72); } };
+        let s=0; for(let i=0;i<us.length-1;i++){ const w=us[i+1]-us[i], o=ov&&ov.get(us[i]+'-'+us[i+1]), t=o?o.t:String(w), sm=w<170&&!o, lift=sm&&(s++%2)?95:0;
+          ftext(r,t,(us[i]+us[i+1])/2,v+(mode==='floor'?4:2),z+48+lift+(sm?0:6),o&&o.small?50:sm?55:72,o&&o.c?{c:o.c}:{}); } };
+      // 코너장: 옆 벽에 가려 칸 숫자(1030 등)가 안 보이므로, 보이는 문 자리를 따로 끊고 실제 문짝 가로(오더 값)를 적는다
+      const ord=KD.doorOrder?KD.doorOrder(job,st):null;
+      const corners=(r,layers)=>{ const pts=[], ov=new Map();
+        for(const p of r.placed){ if(!layers.includes(p.layer)) continue; const all=KD.fronts(job,p,st.hood); if(!all.some(x=>x.k==='blind')) continue;
+          const fd=all.filter(x=>['door','drawer','lift','pull'].includes(x.k)); if(!fd.length) continue;
+          const a=Math.round(p.u0), b=Math.round(p.u1), d0=Math.round(Math.min(...fd.map(x=>x.u0))), d1=Math.round(Math.max(...fd.map(x=>x.u1)));
+          const ws=ord?[...new Set(ord.rows.filter(d=>d.p===p).map(d=>KD.fmtmm(d.W)))]:[];
+          pts.push(d0,d1); ov.set(d0+'-'+d1,{t:ws.length?`문 ${ws.join(' + ')}`:String(d1-d0),c:'#9a3412'});
+          if(d0>a) ov.set(a+'-'+d0,{t:'가림',small:1,c:'#8a9296'}); if(d1<b) ov.set(d1+'-'+b,{t:'가림',small:1,c:'#8a9296'}); }
+        return {pts,ov}; };
       let r0=null, f0=0;
       for(const r of job.runs){ let front=0; const [a1,a2]=r.range||[0,r.len];
         for(const p of r.placed){ if(p.type==='gap') continue; const vf=p.v0+p.d+S.door, L=p.layer||'base';
@@ -235,19 +250,27 @@ KD.view3d=function(host){
           const all=KD.fronts(job,p,st.hood), fd=all.filter(x=>x.k!=='blind'), u=all.some(x=>x.k==='blind')&&fd.length?(Math.min(...fd.map(x=>x.u0))+Math.max(...fd.map(x=>x.u1)))/2:(p.u0+p.u1)/2;
           const name=p.fridge?'냉장고 자리':p.type==='hood'?KD.HOOD_NAME[st.hood]:String(p.label||'').replace(/ \(.*\)/,'');
           const z=p.fridge?1300:L==='upper'?(S.upZ0+S.upZ1)/2:L==='tall'?1300:(S.toe+S.baseZ1)/2;
-          ftext(r,name+(p.d!==p.defD?` · D${p.d}`:''),u,(p.fridge?p.v0+p.fridge.d:vf)+3,z,Math.min(66,p.w/4.5),{c:'#2f3d42',w:600}); }
+          const fv=(p.fridge?p.v0+p.fridge.d:vf)+3;
+          if(all.some(x=>x.k==='blind')&&fd.length&&ord){ // 코너장: 문 앞면에 실제 문짝 가로 · 세로를 크게
+            const ds=ord.rows.filter(d=>d.p===p); ftext(r,name,u,fv,z+70,52,{c:'#2f3d42',w:600});
+            if(ds.length) ftext(r,`문 ${[...new Set(ds.map(d=>KD.fmtmm(d.W)))].join(' + ')}`,u,fv,z-40,Math.min(95,(Math.max(...fd.map(x=>x.u1))-Math.min(...fd.map(x=>x.u0)))/3.4),{c:'#9a3412',w:700});
+            continue; }
+          ftext(r,name+(p.d!==p.defD?` · D${p.d}`:''),u,fv,z,Math.min(66,p.w/4.5),{c:'#2f3d42',w:600}); }
         // 상부: 상부장 위 공중 / 하부 · 전체: 바닥 앞쪽 (입면도와 같은 숫자)
         const hasUp=r.placed.some(p=>p.layer==='upper'), upF=S.upD+S.door+40;
-        if(hasUp) chain(r,[...r.upperPts,...r.placed.filter(p=>p.layer==='tall').flatMap(p=>[p.u0,p.u1])],upF,S.ceil+110,'air',S.upZ1);
-        chain(r,[...r.basePts,a2],front+170,2,'floor',front);
+        const cu=corners(r,['upper']), cb=corners(r,['base']);
+        if(hasUp) chain(r,[...r.upperPts,...r.placed.filter(p=>p.layer==='tall').flatMap(p=>[p.u0,p.u1]),...cu.pts],upF,S.ceil+110,'air',S.upZ1,cu.ov);
+        chain(r,[...r.basePts,a2,...cb.pts],front+170,2,'floor',front,cb.ov);
         chain(r,[0,r.len],front+430,2,'floor',front+170);
         if(!r0){ r0=r; f0=front; } }
       // 높이: 첫 벽 왼쪽 끝 바깥에 세로 치수 (입면도 오른쪽 치수와 같은 숫자)
-      if(r0){ const r=r0, u=(r0.range?r0.range[0]:0)-260, v=Math.min(f0,S.ctrD+S.door)-10, zs=[...new Set([0,S.toe,S.baseZ1,S.baseH,S.upZ0,S.upZ1,S.ceil].map(Math.round))].sort((a,b)=>a-b);
+      // 문짝 높이로 끊는다: 걸레받이 / 하부 문(610) / 찬넬 + 상판 / 상판 위 / 상부 문(795, 장 아래로 내려옴) / 몰딩
+      if(r0){ const r=r0, u=(r0.range?r0.range[0]:0)-260, v=Math.min(f0,S.ctrD+S.door)-10, bT=S.toe+DH.base, uB=S.upZ1-DH.upper;
+        const zs=[...new Set([0,S.toe,bT,S.baseH,uB,S.upZ1,S.ceil].map(Math.round))].sort((a,b)=>a-b);
         ln([W3(r,u,v,zs[0]),W3(r,u,v,zs[zs.length-1])]);
         for(const z of zs){ ln([W3(r,u+260,v,z),W3(r,u-40,v,z)]); ln([W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]); }
-        let s=0; for(let i=0;i<zs.length-1;i++){ const h=zs[i+1]-zs[i], sm=h<170, off=sm&&(s++%2)?95:0;
-          ftext(r,String(h),u-48-off,v+2,(zs[i]+zs[i+1])/2,sm?55:72,{rot:Math.PI/2}); }
+        let s=0; for(let i=0;i<zs.length-1;i++){ const h=zs[i+1]-zs[i], a=zs[i], door=(a===Math.round(S.toe)&&h===DH.base)||(a===Math.round(uB)&&h===DH.upper), sm=h<170, off=sm&&(s++%2)?95:0;
+          ftext(r,door?`문 ${h}`:String(h),u-48-off,v+2,(zs[i]+zs[i+1])/2,sm?55:72,door?{rot:Math.PI/2,c:'#9a3412',w:700}:{rot:Math.PI/2}); }
         const u2=u-300; ln([W3(r,u2,v,0),W3(r,u2,v,S.ceil)]); for(const z of [0,S.ceil]){ ln([W3(r,u+260,v,z),W3(r,u2-40,v,z)]); ln([W3(r,u2-22,v,z-22),W3(r,u2+22,v,z+22)]); }
         ftext(r,String(S.ceil),u2-48,v+2,S.ceil/2,72,{rot:Math.PI/2}); } }
     apply(st);
