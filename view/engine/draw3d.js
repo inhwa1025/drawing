@@ -3,9 +3,9 @@
 KD.view3d=function(host){
   if(!window.THREE) throw new Error('three.js 로드 실패');
   const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia("(pointer:coarse)").matches?1.5:2)); renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.86;
-  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; // PCF + radius = 부드러운 그림자 가장자리
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false; // 장면이 안 바뀌면 그림자를 다시 계산하지 않음 (프레임 드랍) // PCF + radius = 부드러운 그림자 가장자리
   host.prepend(renderer.domElement);
   const scene=new THREE.Scene(); scene.background=new THREE.Color('#e9e6e1');
   /* 2026-12-01 피드백: "너무 네모라 현장 사진이 낫겠다" → 실사 느낌:
@@ -59,6 +59,7 @@ KD.view3d=function(host){
   mats.led=new THREE.MeshBasicMaterial({color:0xfff3df}); mats.dl=new THREE.MeshBasicMaterial({color:0xffffff});
   // 문 테두리선: 실제 싱크대처럼 문짝 하나하나가 구분되게 (색은 apply에서 마감색보다 어둡게)
   mats.lineUp=new THREE.LineBasicMaterial({color:0x777777}); mats.lineLow=new THREE.LineBasicMaterial({color:0x777777});
+  mats.seam=new THREE.LineBasicMaterial({color:0x1a1c1e,transparent:true,opacity:.45}); // 실사 모드 문 줄눈: 5mm 틈은 화면에서 1px도 안 돼서 문 구분이 안 됨 → 얇은 선
   // 상판 테두리: 밝은 상판이 밝은 문과 섞이지 않게 (색은 apply에서 상판 바탕보다 어둡게)
   mats.ctrLine=new THREE.LineBasicMaterial({color:0x6b6e70});
   /* 3D 오더용 무채색 재질: 색 · 질감 없이 판 구분과 치수만 잘 보이게 (예전 네모난 3D + 테두리선) */
@@ -70,11 +71,13 @@ KD.view3d=function(host){
   const G=new THREE.Group(); scene.add(G); let ctrMeshes=[], fitted=false;
   function dimLine(pts,mat){ const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat); l.renderOrder=9; G.add(l); return l; }
   const dimMat=new THREE.LineBasicMaterial({color:0x1d5c74});
-  const ro=new ResizeObserver(()=>{ const w=host.clientWidth,h=host.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); });
+  let dirty=true; const req=()=>{ dirty=true; }; controls.addEventListener("change",req);
+  const ro=new ResizeObserver(()=>{ const w=host.clientWidth,h=host.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); dirty=true; });
   ro.observe(host);
-  let active=true; (function loop(){ if(active&&host.offsetParent!==null){ controls.update(); renderer.render(scene,camera); } requestAnimationFrame(loop); })();
+  // 움직이거나 바뀔 때만 그린다 (가만히 있을 때 GPU 쉬게)
+  let active=true; (function loop(){ if(active&&host.offsetParent!==null){ if(controls.update()||dirty){ dirty=false; renderer.render(scene,camera); } } else dirty=true; requestAnimationFrame(loop); })();
 
-  function build(job,st,opt){
+  function build(job,st,opt){ dirty=true; renderer.shadowMap.needsUpdate=true;
     if(opt&&'plain' in opt) plain=!!opt.plain;
     const mats=plain?PL:MATS;
     for(const c of [...G.children]){ G.remove(c); c.geometry&&c.geometry.dispose(); if(c.userData.txt){ c.material.map.dispose(); c.material.dispose(); } }
@@ -85,7 +88,7 @@ KD.view3d=function(host){
     const W3=(r,u,v,z)=>{ const q=KD.L2W(r,u,v); return new THREE.Vector3(q[0]/1e3,z/1e3,q[1]/1e3); };
     const add=m=>{ m.castShadow=true; m.receiveShadow=true; G.add(m); return m; };
     // 2026-12-01: 실사 3D는 테두리선 대신 실제 문 틈(어두운 뒤판)과 그림자로 구분. 3D 오더는 선으로 판을 구분
-    const edge=(m,lm)=>{ if(!plain) return; const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),lm); e.position.copy(m.position); G.add(e); };
+    const edge=(m,lm)=>{ if(!plain&&lm!==mats.seam) return; const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),lm); e.position.copy(m.position); G.add(e); };
     // 네 점으로 판 하나 (uv.y=0 쪽이 진함). 그림자 · 빛 번짐용
     const quad=(a,b,c,d,mat)=>{ const gm=new THREE.BufferGeometry(); gm.setAttribute('position',new THREE.Float32BufferAttribute([a,b,c,d].flatMap(p=>[p.x,p.y,p.z]),3));
       gm.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2)); gm.setIndex([0,1,2,2,1,3]); const m=new THREE.Mesh(gm,mat); m.renderOrder=2; G.add(m); return m; };
@@ -112,7 +115,7 @@ KD.view3d=function(host){
     const panel=(r,p,f,vb,vf,mat,lm)=>{ let z0=f.z0+g, z1=f.z1-g; const near=(a,b)=>Math.abs(a-b)<2;
       if(plain&&DH){ if(p.layer==='base'&&f.k==='door'&&near(f.z0,S.toe)&&near(f.z1,S.baseZ1)){ z1=S.toe+DH.base-g; lbox(r,f.u0+g,f.u1-g,vb-20,vb-18,z1+g,S.baseZ1,mats.groove,false); }
         if(p.layer==='upper'&&p.type!=='hood'&&(f.k==='door'||f.k==='lift')&&near(f.z0,S.upZ0)&&near(f.z1,S.upZ1)) z0=S.upZ1-DH.upper+g; }
-      const m=lbox(r,f.u0+g,f.u1-g,vb,vf,z0,z1,mat); edge(m,lm); if(!plain) handle(r,p,f,vf); return m; };
+      const m=lbox(r,f.u0+g,f.u1-g,vb,vf,z0,z1,mat); edge(m,plain?lm:mats.seam); if(!plain) handle(r,p,f,vf); return m; };
     const b=KD.boundsWith(job,st);
     { const fx0=b.x0-400, fx1=b.x1+400, fy0=b.y0-150, fy1=b.y1+1400;
       const fl=box(fx0,fx1,fy0,fy1,-20,0,mats.floor,false); if(mats.floor.map) mats.floor.map.repeat.set((fx1-fx0)/2400,(fy1-fy0)/1200);
@@ -287,7 +290,7 @@ KD.view3d=function(host){
     carc.color.set(f.color).convertSRGBToLinear().multiplyScalar(.86); carc.roughness=Math.max(.35,f.rough); carc.needsUpdate=true; // 옆판 · 밑판은 문과 같은 색 (어두운 몸통은 그림 같아 보임)
     line.color.set(f.color).convertSRGBToLinear().multiplyScalar(.28); }
   let ctrId=null;
-  function apply(st){
+  function apply(st){ dirty=true; renderer.shadowMap.needsUpdate=true;
     setFin(mats.up,mats.upC,mats.lineUp,KD.FIN[st.up]); setFin(mats.low,mats.lowC,mats.lineLow,KD.FIN[st.low]);
     mats.toe.color.set(KD.FIN[st.low].color).convertSRGBToLinear().multiplyScalar(.5); mats.toe.roughness=.5; mats.toe.needsUpdate=true; // 걸레받이: 하부장 색보다 어둡게
     const fc=KD.FRC[st.frc]; mats.fr.color.set(fc.color).convertSRGBToLinear(); mats.fr.metalness=fc.metal; mats.fr.roughness=fc.metal?.3:.25; mats.fr.clearcoat=.7; mats.fr.needsUpdate=true;
@@ -306,8 +309,8 @@ KD.view3d=function(host){
     renderer.setPixelRatio(pr); if(sz.x&&sz.y){ renderer.setSize(sz.x,sz.y,false); camera.aspect=sz.x/sz.y; camera.updateProjectionMatrix(); }
     return c;
   }
-  function resetView(){ fitted=false; }
-  function setView(p,t){ camera.position.set(...p); controls.target.set(...t); fitted=true; }
+  function resetView(){ fitted=false; dirty=true; }
+  function setView(p,t){ camera.position.set(...p); controls.target.set(...t); fitted=true; dirty=true; }
   return {build,apply,snapshot,capture,resetView,setView,isPlain:()=>plain};
 };
 })(window.KD = window.KD || {});
