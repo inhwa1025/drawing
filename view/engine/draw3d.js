@@ -182,7 +182,7 @@ KD.view3d=function(host){
           lbox(r,h.u0,h.u1,h.v0,h.v0+t,bz,z1-1,mats.steel); lbox(r,h.u0,h.u1,h.v1-t,h.v1,bz,z1-1,mats.steel); }
       }
       // 보조대: 상판 뒤(벽 쪽)에 따로 놓는 선반 — 상판보다 100 높게 (2026-12-02 덕산, 높이 확인 필요)
-      if(r.ledge) for(const c of r.counters){ const zt=S.baseH+KD.FIXED.ledgeUp; if(plain){ edge(lbox(r,c.u0,c.u1,0,r.ledge,S.baseZ1,zt,mats.ctr),mats.ctrLine); continue; } const mm=M({roughness:.32,clearcoat:.35,clearcoatRoughness:.2}); lbox(r,c.u0,c.u1,0,r.ledge,S.baseZ1,zt,mm); ctrMeshes.push({m:mm,w:c.u1-c.u0,d:r.ledge}); }
+      if(r.ledge) for(const c0 of r.counters){ const c=KD.ledgeSpan(job,r,c0), zt=S.baseH+KD.FIXED.ledgeUp; if(plain){ edge(lbox(r,c.u0,c.u1,0,r.ledge,S.baseZ1,zt,mats.ctr),mats.ctrLine); continue; } const mm=M({roughness:.32,clearcoat:.35,clearcoatRoughness:.2}); lbox(r,c.u0,c.u1,0,r.ledge,S.baseZ1,zt,mm); ctrMeshes.push({m:mm,w:c.u1-c.u0,d:r.ledge}); }
       for(const [a,c,dd] of r.molding) edge(lbox(r,a,c,0,dd,S.upZ1,S.ceil,mats.up),mats.lineUp);
     }
     /* 아일랜드 식탁: 주방 쪽(-y)에 문 달린 수납장, 반대쪽은 의자 자리 오버행 */

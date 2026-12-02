@@ -194,3 +194,8 @@ KD.fromForm=function(S){
   return job;
 };
 })(window.KD = window.KD || {});
+/* 보조대 길이: 상판 따라가되 A벽은 꺾인 벽 쪽 코너(벽 끝)까지 이어서 (덕산 2026-12-02 "상판 끝까지 연장") */
+KD.ledgeSpan=function(job,r,c){ let u0=c.u0, u1=c.u1; if(r.kind==='main'){
+  if(job.runs.some(q=>q.kind==='right'&&q.placed.length)&&u1>=Math.max(...r.counters.map(k=>k.u1))-1) u1=r.len;
+  if(job.runs.some(q=>q.kind==='left'&&q.placed.length)&&u0<=Math.min(...r.counters.map(k=>k.u0))+1) u0=0; }
+  return {u0,u1}; };
