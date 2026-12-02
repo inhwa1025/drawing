@@ -1013,7 +1013,7 @@ KD.formIssues=function(S,job){
   for(const k in STD_NAME){ if((k==='baseH'&&(num(std.baseDoorH)||num(std.baseBodyH)||'baseBodyH' in std))||(k==='upH'&&(num(std.upDoorH)||num(std.upBodyH)||'upBodyH' in std))) continue; /* 새 양식: 문 높이로 장 높이를 계산 (2026-12-02) */ if(!num(std[k])) add('must','std.'+k,`${STD_NAME[k]}${(STD_NAME[k].charCodeAt(STD_NAME[k].length-1)-0xAC00)%28?'이':'가'} 비어 있어요.${k==='mold'?' 상부장 위부터 천장까지 높이를 재서 적어주세요.':''}`,`기본값 ${D[k]}으로 그렸어요.`,`${STD_NAME[k]} 미입력 → ${D[k]} 기준`); }
   // 몸통 높이 (2026-12-02 거제): 새 양식은 꼭 적는 칸. 비면 문 높이에서 계산
   for(const [k,lab,how] of [['upBodyH','상부장 높이','몰딩 빼고 상부장 몸통 높이를'],['baseBodyH','하부장 높이','걸레받이 · 상판 빼고 하부장 몸통 높이를']]) if(k in std&&!num(std[k])) add('must','std.'+k,`${lab}가 비어 있어요. ${how} 재서 적어주세요.`,'문 높이에서 계산해서 그렸어요.',`${lab} 미입력 → 문 높이로 계산`);
-  const toe=num(std.toe); if(toe&&(toe<80||toe>150)) add('check','std.toe',`걸레받이 ${toe}가 보통(100~150)과 달라요. 맞으면 그대로 두세요.`,'적은 대로 그렸어요.');
+  const toe=num(std.toe); if(toe&&(toe<80||toe>180)) add('check','std.toe',`걸레받이 ${toe}가 보통(100~180)과 달라요. 맞으면 그대로 두세요.`,'적은 대로 그렸어요.');
 
   // 마감
   const finKey=n=>Object.keys(KD.FIN).find(k=>KD.FIN[k].name===n);
@@ -1057,8 +1057,8 @@ const OPT={
   island:['없음','작게 (1400 × 800)','기본 (1800 × 900)','크게 (2400 × 1000)']
 };
 // 2026-12-01 사용자: 업자는 '상판 포함 높이 · 칸 − 찬넬' 같은 계산을 안 한다. 문짝 높이(상부 795 · 하부 610)를 바로 적게 하고, 장 높이는 프로그램이 문 높이에서 거꾸로 계산
-const STD_F=[['mold','몰딩',''],['upBodyH','상부장 높이',''],['baseBodyH','하부장 높이',''],['toe','걸레받이',100],['upDoorH','상부장 문 높이',795],['baseDoorH','하부장 문 높이',610],['ctrD','상판 깊이',600],['upD','상부장 깊이',300]]; /* 위에서부터. 몰딩 · 몸통 높이는 빈칸 + 꼭 (거제 2026-12-02: 미리 채우면 안 보고 넘김, 몸통 짤 때 쓰는 숫자) */
-const STD_REQ={mold:['몰딩 높이 (상부장 위 ~ 천장)','예: 60'],upBodyH:['상부장 높이 (몰딩 빼고)','예: 780'],baseBodyH:['하부장 높이 (걸레받이 · 상판 빼고)','예: 650']};
+const STD_F=[['mold','몰딩',''],['upBodyH','상부장 높이',''],['baseBodyH','하부장 높이',''],['toe','걸레받이',165],['upDoorH','상부장 문 높이',795],['baseDoorH','하부장 문 높이',610],['ctrD','상판 깊이 (보조대 빼고)',600],['upD','상부장 깊이',300]]; /* 위에서부터. 몰딩 · 몸통 높이는 빈칸 + 꼭 (거제 2026-12-02: 미리 채우면 안 보고 넘김, 몸통 짤 때 쓰는 숫자) */
+const STD_REQ={mold:['몰딩 높이 (상부장 위 ~ 천장)','예: 60'],upBodyH:['상부장 높이 (몰딩 빼고)','예: 780'],baseBodyH:['하부장 높이 (걸레받이 · 상판 빼고)','예: 650'],toe:'예: 165',upDoorH:'예: 795',baseDoorH:'예: 610',ctrD:'예: 600',upD:'예: 300'}; const STD_PH=STD_REQ; /* 예시: 꼭 칸 외에는 req 없이 예시만 */
 const today=new Date().toISOString().slice(0,10);
 const blankWall=(id,pos='')=>({id,pos,len:'',ctrD:'',ledge:'',aisle:'',base:[{w:'',t:''}],upper:[{w:'',t:'',d:''}],memo:''});
 const blank=()=>({v:1,company:'',person:'',phone:'',site:'',date:today,shape:'ㄱ자',ceil:'',
@@ -1197,7 +1197,7 @@ function dzEditor(wi,kind,i){ const ds=modDoors(wi,kind,i); if(!ds) return '';
 function dzHTML(wi,kind,i){ const t=doorLine(wi,kind,i); if(!t) return ''; const can=!!modDoors(wi,kind,i), k=`${wi}.${kind}.${i}`, open=dzOpen.has(k);
   return `<span class="dzt">${esc(t)}</span>${can?` <button type="button" class="dzb" data-dwo="${k}">${open?'닫기':'문 크기만 바꾸기'}</button>`:''}${open?`<div class="dze">${dzEditor(wi,kind,i)}</div>`:''}`; }
 function stdLine(){
-  return `<div class="lbl">문짝 오더는 이 높이 그대로 나가요. 서랍 앞판이나 특별한 문은 모듈 줄의 <b>문 크기만 바꾸기</b>로 직접 적어 주세요.</div>`;
+  const cd=parseInt(S.std.ctrD)||600; return `<div class="lbl">하부장 깊이는 따로 안 적어요 — <b>상판 깊이 − 40</b>(상판 앞 20 + 문 20) = <b>${cd-40}</b>으로 자동이에요. 문짝 오더는 이 높이 그대로 나가요. 서랍 앞판이나 특별한 문은 모듈 줄의 <b>문 크기만 바꾸기</b>로 직접 적어 주세요.</div>`;
 }
 function refreshDoors(){ document.querySelectorAll('[data-dz]').forEach(el=>{ const [wi,k,i]=el.dataset.dz.split('.'); if(el.contains(document.activeElement)){ const t=el.querySelector('.dzt'); if(t) t.textContent=doorLine(+wi,k,+i); } else el.innerHTML=dzHTML(+wi,k,+i); });
   const s=document.getElementById('stdz'); if(s) s.innerHTML=stdLine(); }
@@ -1284,7 +1284,7 @@ function wallHTML(w,wi){
     ${wi>0?sel(`walls.${wi}.pos`,'위치',POS):''}
     ${inp(`walls.${wi}.len`,'벽 길이 (mm)',{num:1,ph:'예: 3895',req:1})}
     <div class="grid2">${sel(`walls.${wi}.endL`,'왼쪽 끝',['벽','오픈'],{none:'코너 · 선택'})}${sel(`walls.${wi}.endR`,'오른쪽 끝',['벽','오픈'],{none:'코너 · 선택'})}</div>
-    <div class="grid3">${inp(`walls.${wi}.ctrD`,'상판 깊이 (보조대 빼고 · 다를 때만)',{num:1,ph:'기본값'})}${inp(`walls.${wi}.ledge`,'보조대 폭 (상판 뒤 벽쪽 선반)',{num:1,ph:'없음'})}${/맞은편|대면/.test(w.pos||'')?inp(`walls.${wi}.aisle`,'통로 폭',{num:1,ph:'1100'}):''}</div>${wi===0?'<p class="hint">보조대가 있으면 코너장이 있는 꺾인 벽(B벽)의 <b>하부</b>는 보조대만큼 짧게 적어요. 상부는 벽 전체 길이 그대로. <a class="more" href="../guide/#ledge" target="_blank" rel="noopener">그림으로 보기</a></p>':(parseInt(S.walls[0].ledge)>0&&/오른쪽|왼쪽/.test(w.pos||'')?`<p class="hint">A벽 보조대 ${parseInt(S.walls[0].ledge)}: 이 벽 <b>하부</b>는 보조대만큼 짧게, <b>상부</b>는 벽 전체 길이로 적어요.</p>`:'')}
+    <div class="grid3">${inp(`walls.${wi}.ctrD`,'이 벽만 상판 깊이가 다르면',{num:1,ph:`같음 (${S.std.ctrD||600})`})}${inp(`walls.${wi}.ledge`,'보조대 폭 (상판 뒤 벽쪽 선반)',{num:1,ph:'없음'})}${/맞은편|대면/.test(w.pos||'')?inp(`walls.${wi}.aisle`,'통로 폭',{num:1,ph:'1100'}):''}</div>${wi===0?'<p class="hint">보조대가 있으면 코너장이 있는 꺾인 벽(B벽)의 <b>하부</b>는 보조대만큼 짧게 적어요. 상부는 벽 전체 길이 그대로. <a class="more" href="../guide/#ledge" target="_blank" rel="noopener">그림으로 보기</a></p>':(parseInt(S.walls[0].ledge)>0&&/오른쪽|왼쪽/.test(w.pos||'')?`<p class="hint">A벽 보조대 ${parseInt(S.walls[0].ledge)}: 이 벽 <b>하부</b>는 보조대만큼 짧게, <b>상부</b>는 벽 전체 길이로 적어요.</p>`:'')}
     <div class="mods"><div class="mods-h"><span>하부장 · 키큰장 <small style="font-weight:400;color:var(--muted)">왼쪽부터</small></span><span id="sum-${wi}-base">${sumHTML(wi,'base')}</span></div>
       ${modRows(wi,'base')}<button class="btn add" type="button" data-add="${wi}.base">+ 하부 모듈 추가</button>${pvBox(wi,'base')}</div>
     <div class="mods"><div class="mods-h"><span>상부장 <small style="font-weight:400;color:var(--muted)">왼쪽부터 · 꺾인 벽은 A벽 상부장 깊이(300) 다음부터 · 깊이는 다를 때만 <a class="more" href="../guide/#corner" target="_blank" rel="noopener">코너 설명</a></small></span><span id="sum-${wi}-upper">${sumHTML(wi,'upper')}</span></div><div id="tn-${wi}">${tallNote(wi)}</div>
@@ -1315,8 +1315,8 @@ function render(){
     <div class="grid2">${sel('util.winWall','창문 벽',wallIds(),{none:'창문 없음'})}${inp('util.winX','창문 위치',{num:1})}</div>
     <div class="grid2">${inp('util.winW','창문 폭',{num:1})}${inp('util.winZ','창문 아래 높이',{num:1})}</div>
   </section>
-  <section class="card"><h2>높이 · 깊이 <small>위에서부터 · 꼭 칸은 현장에서 재서 <a class="more" href="../guide/#height" target="_blank" rel="noopener">설명</a></small></h2>
-    <div class="grid3">${STD_F.map(([k,l])=>STD_REQ[k]?inp('std.'+k,STD_REQ[k][0],{num:1,req:1,ph:STD_REQ[k][1]}):inp('std.'+k,l,{num:1})).join('')}</div><div class="stdz" id="stdz">${stdLine()}</div></section>
+  <section class="card"><h2>높이 · 깊이 (모든 벽 공통) <small>위에서부터 · 벽마다 다른 상판 깊이만 벽 칸에 · 꼭 칸은 현장에서 재서 <a class="more" href="../guide/#height" target="_blank" rel="noopener">설명</a></small></h2>
+    <div class="grid3">${STD_F.map(([k,l])=>STD_REQ[k]&&/BodyH|mold/.test(k)?inp('std.'+k,STD_REQ[k][0],{num:1,req:1,ph:STD_REQ[k][1]}):inp('std.'+k,l,{num:1,ph:STD_PH[k]})).join('')}</div><div class="stdz" id="stdz">${stdLine()}</div></section>
   <section class="card"><h2>가전 · 부속</h2>
     <div class="f"><span>냉장고</span>${radio('app.fridge',OPT.fridge)}</div>
     ${inp('app.fridgeSize','냉장고 규격 (알면)',{ph:'예: 912 × 1860'})}

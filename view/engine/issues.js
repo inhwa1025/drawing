@@ -96,7 +96,7 @@ KD.formIssues=function(S,job){
   for(const k in STD_NAME){ if((k==='baseH'&&(num(std.baseDoorH)||num(std.baseBodyH)||'baseBodyH' in std))||(k==='upH'&&(num(std.upDoorH)||num(std.upBodyH)||'upBodyH' in std))) continue; /* 새 양식: 문 높이로 장 높이를 계산 (2026-12-02) */ if(!num(std[k])) add('must','std.'+k,`${STD_NAME[k]}${(STD_NAME[k].charCodeAt(STD_NAME[k].length-1)-0xAC00)%28?'이':'가'} 비어 있어요.${k==='mold'?' 상부장 위부터 천장까지 높이를 재서 적어주세요.':''}`,`기본값 ${D[k]}으로 그렸어요.`,`${STD_NAME[k]} 미입력 → ${D[k]} 기준`); }
   // 몸통 높이 (2026-12-02 거제): 새 양식은 꼭 적는 칸. 비면 문 높이에서 계산
   for(const [k,lab,how] of [['upBodyH','상부장 높이','몰딩 빼고 상부장 몸통 높이를'],['baseBodyH','하부장 높이','걸레받이 · 상판 빼고 하부장 몸통 높이를']]) if(k in std&&!num(std[k])) add('must','std.'+k,`${lab}가 비어 있어요. ${how} 재서 적어주세요.`,'문 높이에서 계산해서 그렸어요.',`${lab} 미입력 → 문 높이로 계산`);
-  const toe=num(std.toe); if(toe&&(toe<80||toe>150)) add('check','std.toe',`걸레받이 ${toe}가 보통(100~150)과 달라요. 맞으면 그대로 두세요.`,'적은 대로 그렸어요.');
+  const toe=num(std.toe); if(toe&&(toe<80||toe>180)) add('check','std.toe',`걸레받이 ${toe}가 보통(100~180)과 달라요. 맞으면 그대로 두세요.`,'적은 대로 그렸어요.');
 
   // 마감
   const finKey=n=>Object.keys(KD.FIN).find(k=>KD.FIN[k].name===n);
