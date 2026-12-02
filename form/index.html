@@ -154,7 +154,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
  * 업자 피드백으로 가장 자주 바뀌는 파일. 새 색상/상판/가전/모듈 종류는 여기에 추가한다.
  * 양식(kitchen-form.html)의 선택지 이름과 글자 하나까지 같아야 연결된다. */
 (function(KD){
-KD.VERSION='0.25';
+KD.VERSION='0.26';
 
 /* 업자 기본 치수. 양식의 '기본 높이 · 깊이'가 있으면 그 값이 우선 */
 KD.DEFAULT_STD = {baseH:850, toe:100, upH:750, mold:60, ctrD:600, upD:300, ceil:2300};
@@ -407,8 +407,9 @@ KD.fromForm=function(S){
   const ck=KD.COOKTOPS[app.cooktop]||{kind:'gas',n:3}, ss=size2(app.sinkSize), faucet=KD.FAUCETS[app.faucet]||'goose';
   for(const r of runs) for(const p of r.placed){
     if(p.type==='cooktop'){ const w=Math.min(p.w-40,600), c=(p.u0+p.u1)/2; fx.cooktops.push({run:r.id,u0:c-w/2,u1:c+w/2,v0:r.ledge+40,v1:Math.min(r.ledge+540,r.ctrD-40),kind:ck.kind,n:ck.n}); }
-    if(p.type==='sink'){ const L=Math.min(ss?ss[0]:780,p.w-120), D=Math.min(ss?ss[1]:440,r.ctrD-r.ledge-110), c=(p.u0+p.u1)/2, v1=r.ctrD-60, v0=v1-D;
-      const hole={u0:c-L/2,u1:c+L/2,v0,v1}, k=r.counters.find(k=>hole.u0>=k.u0&&hole.u1<=k.u1); if(k) k.holes.push(hole);
+    if(p.type==='sink'){ const round=/원형/.test(app.sink||''); /* 원형볼 = 둥근 볼, 상판은 안 자르고 위에 그림 (거제 2026-12-02) */
+      const L=round?Math.min(ss?ss[0]:480,p.w-120,r.ctrD-r.ledge-110):Math.min(ss?ss[0]:780,p.w-120), D=round?L:Math.min(ss?ss[1]:440,r.ctrD-r.ledge-110), c=(p.u0+p.u1)/2, v1=r.ctrD-60, v0=v1-D;
+      const hole={u0:c-L/2,u1:c+L/2,v0,v1,round}, k=r.counters.find(k=>hole.u0>=k.u0&&hole.u1<=k.u1); if(k&&!round) k.holes.push(hole);
       const fv=Math.max(30,v0-35); fx.sinks.push({run:r.id,hole,faucetU:c,faucetV:fv,reach:(v0+v1)/2-fv,faucet}); }
   }
   const runOf=id=>runs.find(r=>r.id===id);
@@ -865,6 +866,7 @@ KD.checks=function(job,st){
       if(r.kind==='main'){ if(right&&right.placed.some(p=>p.layer==='upper'&&p.u0<1)) allow=[S.upD+D,S.upD]; }
       if(du===0) out.push({ok:true,t:`${r.id}벽 상부장 끝 = 벽 끝 ${r.len}${off}`});
       else if(du>0&&allow.includes(du)) out.push({ok:true,t:`${r.id}벽 상부장 ${r.upperEnd} + 코너 겹침 ${du} = 벽 ${r.len}`});
+      else if(du>0&&(t=>t.length&&Math.abs(Math.min(...t.map(p=>p.u0))-r.upperEnd)<=1&&Math.abs(Math.max(...t.map(p=>p.u1))-(r.len-(r.upEndCut||0)))<=1)(r.placed.filter(p=>p.layer==='tall'&&p.u0>=r.upperEnd-1))) out.push({ok:true,t:`${r.id}벽 상부장 ${r.upperEnd} + 키큰장 자리 ${du} = 벽 ${r.len}`}); /* 키큰장 위는 상부장 없음 (외간 2026-12-02) */
       else out.push({ok:false,t:`${r.id}벽 상부장 끝 ${r.upperEnd} / 벽 ${r.len}${off} → ${du>0?du+' 남음':(-du)+' 넘침'}`});
     }
     for(const p of r.placed) if(p.type==='corner'&&p.blind) out.push({ok:true,t:`${r.id}벽 ${p.layer==='upper'?'상부 ':''}코너장 ${p.w} 중 ${p.blind}는 ${p.layer==='upper'?'옆 벽 상부장에 가려짐':(r.kind==='main'?'꺾인 벽':'A벽')+' 상판 밑'} (막힘), 문 ${p.w-p.blind}`});
@@ -989,7 +991,7 @@ KD.formIssues=function(S,job){
   if(!util.waterWall||!num(util.waterX)) add('check','util.waterX','수도 · 배수 위치가 비어 있어요.','수도 표시를 빼고 그렸어요.');
 
   // 기본 치수
-  for(const k in STD_NAME){ if(!num(std[k])) add('must','std.'+k,`${STD_NAME[k]}가 비어 있어요.`,`기본값 ${D[k]}으로 그렸어요.`,`${STD_NAME[k]} 미입력 → ${D[k]} 기준`); }
+  for(const k in STD_NAME){ if((k==='baseH'&&num(std.baseDoorH))||(k==='upH'&&num(std.upDoorH))) continue; /* 새 양식: 문 높이로 장 높이를 계산 (2026-12-02) */ if(!num(std[k])) add('must','std.'+k,`${STD_NAME[k]}가 비어 있어요.`,`기본값 ${D[k]}으로 그렸어요.`,`${STD_NAME[k]} 미입력 → ${D[k]} 기준`); }
   const toe=num(std.toe); if(toe&&(toe<80||toe>150)) add('check','std.toe',`걸레받이 ${toe}가 보통(100~150)과 달라요. 맞으면 그대로 두세요.`,'적은 대로 그렸어요.');
 
   // 마감

@@ -67,7 +67,7 @@ KD.view3d=function(host){
   const PL={...MATS, up:S_('#f6f6f4'), low:S_('#ecebe8'), toe:S_('#9a9c9e'), gap:S_('#d9d9d6'), floor:S_('#e3e1dc'), wall:S_('#f3f2ef'),
     ep:S_('#cfd6da'), ctr:S_('#d6d4cf'), lineUp:new THREE.LineBasicMaterial({color:0x4f565a}), lineLow:new THREE.LineBasicMaterial({color:0x4f565a}), ctrLine:new THREE.LineBasicMaterial({color:0x4f565a})};
   PL.upC=PL.up; PL.lowC=PL.low;
-  let plain=false, camMode=false, saved=null;
+  let plain=false, camMode=false, saved=null, finLbl=null;
   const G=new THREE.Group(); scene.add(G); let ctrMeshes=[], fitted=false;
   function dimLine(pts,mat){ const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat); l.renderOrder=9; G.add(l); return l; }
   const dimMat=new THREE.LineBasicMaterial({color:0x1d5c74});
@@ -80,7 +80,7 @@ KD.view3d=function(host){
   function build(job,st,opt){ dirty=true; renderer.shadowMap.needsUpdate=true;
     if(opt&&'plain' in opt) plain=!!opt.plain;
     const mats=plain?PL:MATS;
-    for(const c of [...G.children]){ G.remove(c); c.geometry&&c.geometry.dispose(); if(c.userData.txt){ c.material.map.dispose(); c.material.dispose(); } }
+    finLbl=null; for(const c of [...G.children]){ G.remove(c); c.geometry&&c.geometry.dispose(); if(c.userData.txt){ c.material.map.dispose(); c.material.dispose(); } }
     ctrMeshes=[]; const S=job.STD, F=KD.FIXED;
     const box=(x0,x1,y0,y1,z0,z1,mat,sh=true)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(Math.max(1,x1-x0)/1e3,Math.max(1,z1-z0)/1e3,Math.max(1,y1-y0)/1e3),mat);
       m.position.set((x0+x1)/2e3,(z0+z1)/2e3,(y0+y1)/2e3); m.castShadow=sh; m.receiveShadow=true; G.add(m); return m; };
@@ -209,6 +209,10 @@ KD.view3d=function(host){
           const cap=add(new THREE.Mesh(new THREE.CylinderGeometry(rr*.45/1e3,rr*.45/1e3,.012,24),mats.burner)); cap.position.copy(W3(r,u,v,z+16)); }
         else { const t=add(new THREE.Mesh(new THREE.TorusGeometry(rr/1e3,2/1e3,4,48),mats.ring)); t.rotation.x=Math.PI/2; t.position.copy(W3(r,u,v,z+8)); } } }
     for(const sk of job.fx.sinks){ const r=runOf(sk.run), fu=sk.faucetU, fv=sk.faucetV, R_=sk.reach, z=S.baseH;
+      if(sk.hole.round){ const h=sk.hole, cu=(h.u0+h.u1)/2, cv=(h.v0+h.v1)/2, rr=(h.u1-h.u0)/2e3; /* 원형볼: 상판 위에 둥근 볼(스테인리스 테 + 안쪽) */
+        const t=add(new THREE.Mesh(new THREE.TorusGeometry(rr,.008,8,64),mats.steel||mats.chrome)); t.rotation.x=Math.PI/2; t.position.copy(W3(r,cu,cv,z+4));
+        const d=add(new THREE.Mesh(new THREE.CircleGeometry(rr-.004,64),mats.steel||mats.chrome)); d.rotation.x=-Math.PI/2; d.position.copy(W3(r,cu,cv,z+2));
+        const dr=add(new THREE.Mesh(new THREE.CircleGeometry(.03,24),mats.toe||mats.chrome)); dr.rotation.x=-Math.PI/2; dr.position.copy(W3(r,cu,cv,z+3)); }
       const pts=sk.faucet==='goose'?[[0,0],[0,250],[30,380],[R_*.6,440],[R_,370],[R_+10,260]]:[[0,0],[0,200],[20,240],[R_*.7,250]];
       const curve=new THREE.CatmullRomCurve3(pts.map(([dv,dz])=>W3(r,fu,fv+dv,z+dz)));
       add(new THREE.Mesh(new THREE.TubeGeometry(curve,64,.013,12),mats.chrome));
@@ -235,30 +239,25 @@ KD.view3d=function(host){
             if(out&&a===null) a=uu; if((!out||uu===us[us.length-1])&&a!==null){ if(uu>a) ln([W3(r,a,v,z),W3(r,uu,v,z)]); a=null; } if(uu===us[us.length-1]) break; } }
         for(const u of us){ if(inBlk(r,u,v,blk)) continue; if(mode==='air') ln([W3(r,u,v,ext),W3(r,u,v,z+40)]); else ln([W3(r,u,ext,z),W3(r,u,v+40,z)]);
           ln(mode==='air'?[W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]:[W3(r,u-22,v-22,z),W3(r,u+22,v+22,z)]); }
-        let s=0; for(let i=0;i<us.length-1;i++){ const w=us[i+1]-us[i], o=ov&&ov.get(us[i]+'-'+us[i+1]), t=o?o.t:String(w), sm=w<170&&!o, lift=sm&&(s++%2)?95:0, um=(us[i]+us[i+1])/2;
-          if(inBlk(r,um,v,blk)||!t) continue;
-          ftext(r,t,um,v+(mode==='floor'?4:2),z+48+lift+(sm?0:6),o&&o.small?50:sm?60:95,o&&o.c?{c:o.c,w:800}:{c:"#111",w:800}); } };
-      // 3D 오더 (v0.24): 장 칸 숫자는 안 쓴다(업자가 문 크기로 착각). 문 · 서랍 · 플랩마다 문짝 오더의 실제 가로 × 세로를 앞면에 크게.
-      // 남기는 치수: 벽 전체 길이(바닥), 높이(문 610 · 문 795), EP · 휠라 폭
-      const ord=KD.doorOrder?KD.doorOrder(job,st):null;
-      const nw=s=>[...String(s)].reduce((a,ch)=>a+(/[0-9]/.test(ch)?.58:/[×x ]/.test(ch)?.5:1),0); // 글자 폭(글자 높이 배수)
+        let s=0; for(let i=0;i<us.length-1;i++){ let w=us[i+1]-us[i], o=ov&&ov.get(us[i]+'-'+us[i+1]), t=o?o.t:String(w), sm=w<170&&!o, lift=sm&&(s++%2)?95:0, um=(us[i]+us[i+1])/2;
+          if(!t) continue; if(inBlk(r,um,v,blk)){ /* 가운데가 첫 벽 구역 안이면 보이는 쪽 가운데로 (덕산 B벽 1810이 안 보이던 문제 2026-12-02) */ let a=null,e=null; for(let x=us[i];x<=us[i+1];x+=10) if(!inBlk(r,x,v,blk)){ if(a===null) a=x; e=x; } if(a===null||e-a<300) continue; um=(a+e)/2; }
+          ftext(r,t,um,v+(mode==='floor'?4:2),z+66+lift+(sm?0:6),o&&o.small?50:sm?60:130,o&&o.c?{c:o.c,w:800}:{c:"#111",w:800}); } };
+      // 3D 오더 (v0.26, 2026-12-02): 업자 요청 = 손 실측도처럼 장마다 폭(평면도 숫자)을 앞면 가운데에 크게. 문짝 가로×세로는 문짝 오더에만.
+      // 남기는 치수: 장 폭(하부 · 상부 · 키큰장), EP · 휠라 폭(세로), 벽 전체 길이(바닥), 높이
+      const nw=s=>[...String(s)].reduce((a,ch)=>a+(/[0-9]/.test(ch)?.6:1),0); // 글자 폭(글자 높이 배수)
       let r0=null, f0=0;
       for(const r of job.runs){ let front=0;
         for(const p of r.placed){ if(p.type==='gap') continue; const vf=p.v0+p.d+S.door, L=p.layer||'base';
           if(L!=='upper') front=Math.max(front,p.fridge?p.v0+p.fridge.d:vf);
-          const fv=(p.fridge?p.v0+p.fridge.d:vf)+3;
+          const fv=(p.fridge?p.v0+p.fridge.d:vf)+5, w=Math.round(p.w), bl=p.type==='corner'&&p.blind&&p.w-p.blind>=150?p.blind:0; /* 코너장: 다른 벽 장에 가린 쪽을 빼고 보이는 문 가운데에 */
+          const a0=p.u0+(bl&&p.blindSide==='L'?bl:0), a1=p.u1-(bl&&p.blindSide!=='L'?bl:0), u=(a0+a1)/2;
           if(p.type==='ep'||p.type==='filler'){ const z=L==='upper'?(S.upZ0+S.upZ1)/2:L==='tall'?1300:(S.toe+S.baseZ1)/2;
-            ftext(r,`${p.type==='ep'?'EP':'휠라'} ${Math.round(p.w)}`,(p.u0+p.u1)/2,fv+2,z,58,{rot:Math.PI/2,c:'#111',w:800}); continue; }
-          const ds=ord?ord.rows.filter(d=>d.p===p):[];
-          if(!ds.length){ const name=p.fridge?'냉장고 자리':String(p.label||'').replace(/ \(.*\)/,'');
-            ftext(r,name,(p.u0+p.u1)/2,fv,p.fridge||L==='tall'?1300:L==='upper'?(S.upZ0+S.upZ1)/2:(S.toe+S.baseZ1)/2,Math.min(70,p.w/5),{c:'#2f3d42',w:600}); continue; }
-          for(const d of ds){ const f=d.f; let z0=f.z0, z1=f.z1; const near=(a,b)=>Math.abs(a-b)<2;
-            if(DH&&L==='base'&&near(z0,S.toe)&&near(z1,S.baseZ1)) z1=S.toe+DH.base;
-            if(DH&&L==='upper'&&near(z0,S.upZ0)&&near(z1,S.upZ1)) z0=S.upZ1-DH.upper;
-            const fw=f.u1-f.u0-24, fh=z1-z0, u=(f.u0+f.u1)/2, zm=(z0+z1)/2, t1=KD.fmtmm(d.W), t2='× '+KD.fmtmm(d.H);
-            const h1=Math.max(34,Math.min(150,fw/nw(t1),fh/2.6)), h2=Math.max(30,Math.min(h1*.82,fw/nw(t2)));
-            const col=d.edited?'#c2410c':'#111';
-            ftext(r,t1,u,fv+2,zm+h1*.55,h1,{c:col,w:800}); ftext(r,t2,u,fv+2,zm-h2*.7,h2,{c:col,w:800}); } }
+            ftext(r,`${p.type==='ep'?'EP':'휠라'} ${w}`,u,fv,z,62,{rot:Math.PI/2,c:'#111',w:800}); continue; }
+          const [z0,z1]=L==='upper'?[S.upZ0,S.upZ1]:L==='tall'?[S.toe,Math.min(S.upZ1,2100)]:[S.toe,S.baseZ1];
+          const zm=L==='tall'?1300:(z0+z1)/2, t=String(w), h=Math.max(60,Math.min(170,(a1-a0-60)/nw(t),(z1-z0)/2.4));
+          ftext(r,t,u,fv,zm,h,{c:'#111',w:800});
+          const name=p.fridge?'냉장고 자리':L==='tall'?String(p.label||'').replace(/ \(.*\)/,''):'';
+          if(name) ftext(r,name,u,fv,zm-h*.9,Math.min(64,p.w/6),{c:'#2f3d42',w:700}); }
         const blk=r0?(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))(KD.rectW(r0,(r0.range||[0])[0]-50,(r0.range||[0,r0.len])[1]+50,-150,f0+420)):null;
         chain(r,[0,r.len],front+220,2,'floor',front,null,blk);
         if(!r0){ r0=r; f0=front; } }
@@ -271,7 +270,13 @@ KD.view3d=function(host){
         let s=0; for(let i=0;i<zs.length-1;i++){ const h=zs[i+1]-zs[i], a=zs[i], door=(a===Math.round(S.toe)&&h===DH.base)||(a===Math.round(uB)&&h===DH.upper), sm=h<170, off=sm&&(s++%2)?95:0;
           ftext(r,door?`문 ${h}`:String(h),u-48-off,v+2,(zs[i]+zs[i+1])/2,sm?55:72,door?{rot:Math.PI/2,c:'#9a3412',w:700}:{rot:Math.PI/2}); }
         const u2=u-300; ln([W3(r,u2,v,0),W3(r,u2,v,S.ceil)]); for(const z of [0,S.ceil]){ ln([W3(r,u+260,v,z),W3(r,u2-40,v,z)]); ln([W3(r,u2-22,v,z-22),W3(r,u2+22,v,z+22)]); }
-        ftext(r,String(S.ceil),u2-48,v+2,S.ceil/2,72,{rot:Math.PI/2}); } }
+        ftext(r,String(S.ceil),u2-48,v+2,S.ceil/2,72,{rot:Math.PI/2}); }
+      // 맨 위: 현장명 + 마감 글자 (거제 2026-12-02). 마감은 색을 바꾸면 apply에서 다시 씀
+      if(r0){ const a=r0.range?r0.range[0]:0, e=r0.range?r0.range[1]:r0.len, uc=(a+e)/2, site=String((job.meta&&job.meta.site)||'').trim();
+        if(site) ftext(r0,site,uc,60,S.ceil+420,200,{c:'#111',w:800});
+        finLbl=s=>{ if(finLbl.m){ const m=finLbl.m; G.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
+          const up=KD.FIN[s.up], lo=KD.FIN[s.low], t=(up&&lo&&up.name===lo.name?`문짝 ${up.name}`:`상부 ${up?up.name:''} · 하부 ${lo?lo.name:''}`)+`  ·  상판 ${KD.ctrSpec(s.ctr).name}`;
+          finLbl.m=ftext(r0,t,uc,60,S.ceil+190,110,{c:'#1d3a46',w:700}); }; } }
     apply(st);
     // 카메라: 방 앞쪽 왼편 위에서 전체가 보이게
     const cx=(b.x0+b.x1)/2e3, cz=(b.y0+b.y1)/2e3, span=Math.max(b.x1-b.x0,b.y1-b.y0)/1e3;
@@ -290,7 +295,7 @@ KD.view3d=function(host){
     carc.color.set(f.color).convertSRGBToLinear().multiplyScalar(.86); carc.roughness=Math.max(.35,f.rough); carc.needsUpdate=true; // 옆판 · 밑판은 문과 같은 색 (어두운 몸통은 그림 같아 보임)
     line.color.set(f.color).convertSRGBToLinear().multiplyScalar(.28); }
   let ctrId=null;
-  function apply(st){ dirty=true; renderer.shadowMap.needsUpdate=true;
+  function apply(st){ dirty=true; renderer.shadowMap.needsUpdate=true; if(plain&&finLbl) finLbl(st);
     setFin(mats.up,mats.upC,mats.lineUp,KD.FIN[st.up]); setFin(mats.low,mats.lowC,mats.lineLow,KD.FIN[st.low]);
     mats.toe.color.set(KD.FIN[st.low].color).convertSRGBToLinear().multiplyScalar(.5); mats.toe.roughness=.5; mats.toe.needsUpdate=true; // 걸레받이: 하부장 색보다 어둡게
     const fc=KD.FRC[st.frc]; mats.fr.color.set(fc.color).convertSRGBToLinear(); mats.fr.metalness=fc.metal; mats.fr.roughness=fc.metal?.3:.25; mats.fr.clearcoat=.7; mats.fr.needsUpdate=true;

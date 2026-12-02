@@ -152,8 +152,9 @@ KD.fromForm=function(S){
   const ck=KD.COOKTOPS[app.cooktop]||{kind:'gas',n:3}, ss=size2(app.sinkSize), faucet=KD.FAUCETS[app.faucet]||'goose';
   for(const r of runs) for(const p of r.placed){
     if(p.type==='cooktop'){ const w=Math.min(p.w-40,600), c=(p.u0+p.u1)/2; fx.cooktops.push({run:r.id,u0:c-w/2,u1:c+w/2,v0:r.ledge+40,v1:Math.min(r.ledge+540,r.ctrD-40),kind:ck.kind,n:ck.n}); }
-    if(p.type==='sink'){ const L=Math.min(ss?ss[0]:780,p.w-120), D=Math.min(ss?ss[1]:440,r.ctrD-r.ledge-110), c=(p.u0+p.u1)/2, v1=r.ctrD-60, v0=v1-D;
-      const hole={u0:c-L/2,u1:c+L/2,v0,v1}, k=r.counters.find(k=>hole.u0>=k.u0&&hole.u1<=k.u1); if(k) k.holes.push(hole);
+    if(p.type==='sink'){ const round=/원형/.test(app.sink||''); /* 원형볼 = 둥근 볼, 상판은 안 자르고 위에 그림 (거제 2026-12-02) */
+      const L=round?Math.min(ss?ss[0]:480,p.w-120,r.ctrD-r.ledge-110):Math.min(ss?ss[0]:780,p.w-120), D=round?L:Math.min(ss?ss[1]:440,r.ctrD-r.ledge-110), c=(p.u0+p.u1)/2, v1=r.ctrD-60, v0=v1-D;
+      const hole={u0:c-L/2,u1:c+L/2,v0,v1,round}, k=r.counters.find(k=>hole.u0>=k.u0&&hole.u1<=k.u1); if(k&&!round) k.holes.push(hole);
       const fv=Math.max(30,v0-35); fx.sinks.push({run:r.id,hole,faucetU:c,faucetV:fv,reach:(v0+v1)/2-fv,faucet}); }
   }
   const runOf=id=>runs.find(r=>r.id===id);

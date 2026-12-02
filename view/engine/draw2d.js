@@ -125,7 +125,7 @@ KD.draw2d=function(job,st){
       for(const [u,v,rr] of pts){ const q=KD.L2W(r,u,v); s+=`<circle cx="${q[0]}" cy="${q[1]}" r="${rr}" fill="none" stroke="#8a8d90" stroke-width="8"/>`+(ck.kind==='gas'?`<circle cx="${q[0]}" cy="${q[1]}" r="${rr*.45}" fill="none" stroke="#8a8d90" stroke-width="6"/>`:''); }
       const q=KD.L2W(r,(ck.u0+ck.u1)/2,ck.v1+60); s+=`<text class="lb2" x="${q[0]}" y="${q[1]+30}">${ck.kind==='gas'?'가스 쿡탑':'인덕션'}</text>`; }
     for(const sk of job.fx.sinks){ const r=runOf(sk.run), h=sk.hole, q=KD.rectW(r,h.u0,h.u1,h.v0,h.v1);
-      s+=R(q,`fill="#d3d7d9" stroke="#555" stroke-width="5" rx="24"`);
+      s+=R(q,`fill="#d3d7d9" stroke="#555" stroke-width="5" rx="${h.round?Math.min(q.w,q.h)/2:24}"`);
       const c0=KD.L2W(r,(h.u0+h.u1)/2,(h.v0+h.v1)/2), f=KD.L2W(r,sk.faucetU,sk.faucetV), t=KD.L2W(r,sk.faucetU,sk.faucetV+sk.reach*.9);
       s+=`<circle cx="${c0[0]}" cy="${c0[1]}" r="38" fill="#9ca1a4" stroke="#555" stroke-width="3"/><line x1="${f[0]}" y1="${f[1]}" x2="${t[0]}" y2="${t[1]}" stroke="#6f7477" stroke-width="16" stroke-linecap="round"/><circle cx="${f[0]}" cy="${f[1]}" r="30" fill="#6f7477"/>`; }
     for(const q of uppers) s+=R(q,`fill="none" stroke="${BLUE}" stroke-width="5" stroke-dasharray="30 16"`);
