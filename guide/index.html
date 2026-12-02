@@ -53,7 +53,7 @@ th{background:var(--soft)}
   <h1>주방 실측 양식 사용법</h1>
   <p class="lead">현장에서 잰 대로 장 목록만 적으면 3D · 3D 오더 · 문짝 오더가 자동으로 만들어져요. 처음이면 <b>1번 예시</b>만 봐도 충분해요. 헷갈리는 건 아래 항목을 눌러 보세요.</p>
   <nav>
-    <a href="#example">예시</a><a href="#wall">A벽 · B벽</a><a href="#corner">코너</a><a href="#tall">키큰장</a><a href="#width">장 폭 · 문 크기</a><a href="#height">문 높이</a><a href="#ep">EP · 깊이</a><a href="#send">보내기</a><a href="#check">자주 하는 실수</a>
+    <a href="#example">예시</a><a href="#wall">A벽 · B벽</a><a href="#corner">코너</a><a href="#ledge">보조대</a><a href="#tall">키큰장</a><a href="#width">장 폭 · 문 크기</a><a href="#height">문 높이</a><a href="#ep">EP · 깊이</a><a href="#send">보내기</a><a href="#check">자주 하는 실수</a>
   </nav>
 </header>
 
@@ -150,6 +150,24 @@ th{background:var(--soft)}
   <figcaption>위에서 본 그림(상부장). A벽 상부가 코너까지 차 있으면, B벽 상부는 A벽 상부장 깊이 300 다음부터 재요. 첫 칸은 보통 EP 20이에요.</figcaption>
   </figure>
   <div class="no">B벽 상부를 벽 처음(코너)부터 재서 적으면 300만큼 밀려서 그려져요.</div>
+</section>
+
+<section id="ledge">
+  <h2><span class="n">3+</span>보조대가 있으면 B벽 하부는 짧아요</h2>
+  <p>A벽에 보조대(상판 뒤 턱)가 있고 코너장이 B벽에 있으면, <b>B벽 하부는 보조대 폭만큼 빼고</b> 짜요. B벽 <b>상부는 벽 전체 길이 그대로</b>예요.</p>
+  <svg viewBox="0 0 1200 560" role="img" aria-label="보조대 예시: B벽 1910, 하부 1810, 상부 1910" style="width:100%;height:auto;background:#fff;border:1px solid #d5dadb;border-radius:10px">
+    <rect x="60" y="60" width="40" height="440" fill="#c9cfd1"/><text x="80" y="540" text-anchor="middle" font-size="30" font-weight="700" fill="#333">A벽</text>
+    <rect x="100" y="60" width="60" height="440" fill="#f4d9a8" stroke="#c08a2b" stroke-width="3"/><text x="130" y="290" font-size="26" font-weight="700" fill="#8a5a00" transform="rotate(-90 130 290)" text-anchor="middle">보조대 100</text>
+    <rect x="100" y="110" width="1040" height="120" fill="#e8f0f7" stroke="#3d6f8c" stroke-width="4"/><text x="620" y="182" text-anchor="middle" font-size="34" font-weight="800" fill="#1d3a46">B벽 상부 1910 (벽 처음부터)</text>
+    <rect x="160" y="320" width="980" height="130" fill="#f3f3f1" stroke="#333" stroke-width="4"/><text x="650" y="398" text-anchor="middle" font-size="34" font-weight="800" fill="#111">B벽 하부 1810 (보조대 다음부터)</text>
+    <line x1="100" y1="40" x2="1140" y2="40" stroke="#333" stroke-width="3"/><text x="620" y="30" text-anchor="middle" font-size="28" font-weight="700">B벽 길이 1910</text>
+  </svg>
+  <ul>
+    <li>예 (덕산): B벽 길이 <b>1910</b>, A벽 보조대 <b>100</b> → B벽 하부 = 1190 코너장 + 600 + EP 20 = <b>1810</b>, B벽 상부 = 800 + 470 + 20 + 600 + 20 = <b>1910</b>.</li>
+    <li>B벽 <b>길이</b>에는 실제 벽 전체(1910)를 적어요. 하부 합계가 1810이면 양식에 "합계 1810 + A벽 보조대 100 = 1910 / 벽 1910 ✓"로 나와요.</li>
+    <li>이렇게 해야 쿡탑장(하부)과 후드장(상부)이 같은 자리에 맞아요.</li>
+    <li>3D 오더에는 벽마다 <b>하부 총 길이</b>(바닥)와 <b>상부 총 길이</b>(위)가 따로 나와요.</li>
+  </ul>
 </section>
 
 <section id="tall">

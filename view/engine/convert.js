@@ -73,6 +73,10 @@ KD.fromForm=function(S){
       if(!isCorner(m)){ autoCorner.add(m); W.push(`${t.id}벽 ${t.kind==='right'?'첫':'마지막'} 장 ${num(m.w)}이 A벽 상판 밑으로 들어가 코너장으로 그렸어요. 양식에서 '코너장'으로 골라주세요.`); }
       t.ownsCorner=true; if(side==='L'&&near) A.startU=aGap; }
   }
+  // 업자 관례 (2026-12-02 덕산117): A벽에 보조대가 있으면 코너를 가진 꺾인 벽의 하부는 보조대 폭 다음부터 짠다 (상부는 그대로 벽 처음부터).
+  // 예: B벽 1910, A 보조대 100 → B 하부 1190 + 600 + 20 = 1810, B 상부 1910. 코너장 막힘 · 문 크기는 그대로
+  if(A.ledge&&right&&right.ownsCorner){ right.startU=A.ledge; right.ledgeShift=A.ledge; }
+  if(A.ledge&&left&&left.ownsCorner) left.ledgeShift=A.ledge;
   // 상부도 같다: A벽 상부가 코너 쪽에서 상부장 깊이(300~320)만큼 비면 꺾인 벽 코너 쪽 첫 상부장이 코너장 (앞 320 막힘)
   const upOf=r=>(r.src.upper||[]).filter(m=>num(m.w)), uGap=A.len-sumW(upOf(A)), autoCornerUp=new Set();
   const upNear=uGap>=STD.upD-10&&uGap<=STD.upD+F.door+10;
@@ -105,8 +109,8 @@ KD.fromForm=function(S){
         if(r.kind==='main'&&right&&p.u1>=r.len-1){ p.blind=Math.min(right.ctrD,w); p.blindSide='R'; }
         else if(r.kind==='main'&&left&&p.u0<=1){ p.blind=Math.min(left.ctrD,w); p.blindSide='L'; }
         // 코너장을 꺾인 벽 쪽에 두는 업자도 있다 (2026-12-01 덕산117): 꺾인 벽 첫 장이 A벽 상판 밑으로 들어가 막힘
-        else if(r.kind==='right'&&p.u0<=1){ p.blind=Math.min(A.ctrD,w); p.blindSide='L'; }
-        else if(r.kind==='left'&&p.u1>=r.len-1){ p.blind=Math.min(A.ctrD,w); p.blindSide='R'; }
+        else if(r.kind==='right'&&p.u0<=(r.startU||0)+1){ p.blind=Math.min(A.ctrD,w); p.blindSide='L'; }
+        else if(r.kind==='left'&&p.u1>=r.len-(r.ledgeShift||0)-1){ p.blind=Math.min(A.ctrD,w); p.blindSide='R'; }
         else { p.blind=0; W.push(`${r.id}벽 코너장(${w})이 꺾이는 벽에 붙어 있지 않아 일반 장으로 그렸어요.`); }
       }
       if(spec.type==='fridge') p.fridge={...fr};

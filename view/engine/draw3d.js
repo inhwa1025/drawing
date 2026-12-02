@@ -264,7 +264,11 @@ KD.view3d=function(host){
           const name=p.fridge?'냉장고 자리':L==='tall'?String(p.label||'').replace(/ \(.*\)/,''):'';
           if(name) ftext(r,name,u,fv,zm-h*.9,Math.min(64,p.w/6),{c:'#2f3d42',w:700}); }
         const blk=r0?(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))(KD.rectW(r0,(r0.range||[0])[0]-50,(r0.range||[0,r0.len])[1]+50,-150,f0+420)):null;
-        chain(r,[0,r.len],front+220,2,'floor',front,null,blk);
+        { /* 벽마다 하부 · 상부 총 길이 (2026-12-02 덕산: A 보조대 때문에 B 하부 1810 · 상부 1910처럼 다를 수 있음) */
+          const lo=r.placed.filter(p=>p.layer!=='upper'&&p.type!=='gap'), hi=r.placed.filter(p=>p.layer==='upper');
+          if(lo.length){ const a=Math.min(...lo.map(p=>p.u0)), e=Math.max(...lo.map(p=>p.u1)); chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}`,c:'#111'}]]),blk); }
+          if(hi.length){ const a=Math.min(...hi.map(p=>p.u0)), e=Math.max(...hi.map(p=>p.u1)), vv=S.upD+S.door+160;
+            chain(r,[a,e],vv,S.ceil+40,'air',S.upZ1,new Map([[Math.round(a)+'-'+Math.round(e),{t:`상부 ${Math.round(e-a)}`,c:'#111'}]]),null); } }
         if(!r0){ r0=r; f0=front; } }
       // 높이: 첫 벽 왼쪽 끝 바깥에 세로 치수 (입면도 오른쪽 치수와 같은 숫자)
       // 문짝 높이로 끊는다: 걸레받이 / 하부 문(610) / 찬넬 + 상판 / 상판 위 / 상부 문(795, 장 아래로 내려옴) / 몰딩
@@ -278,10 +282,10 @@ KD.view3d=function(host){
         ftext(r,String(S.ceil),u2-55,v+2,S.ceil/2,92,{rot:Math.PI/2}); }
       // 맨 위: 현장명 + 마감 글자 (거제 2026-12-02). 마감은 색을 바꾸면 apply에서 다시 씀
       if(r0){ const a=r0.range?r0.range[0]:0, e=r0.range?r0.range[1]:r0.len, uc=(a+e)/2, site=String((job.meta&&job.meta.site)||'').trim();
-        if(site) ftext(r0,site,uc,60,S.ceil+420,200,{c:'#111',w:800});
+        if(site) ftext(r0,site,uc,60,S.ceil+520,190,{c:'#111',w:800});
         finLbl=s=>{ if(finLbl.m){ const m=finLbl.m; G.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
           const up=KD.FIN[s.up], lo=KD.FIN[s.low], t=(up&&lo&&up.name===lo.name?`문짝 ${up.name}`:`상부 ${up?up.name:''} · 하부 ${lo?lo.name:''}`)+`  ·  상판 ${KD.ctrSpec(s.ctr).name}`;
-          finLbl.m=ftext(r0,t,uc,60,S.ceil+190,110,{c:'#1d3a46',w:700}); }; } }
+          finLbl.m=ftext(r0,t,uc,60,S.ceil+330,105,{c:'#1d3a46',w:700}); }; } }
     apply(st);
     // 카메라: 방 앞쪽 왼편 위에서 전체가 보이게
     const cx=(b.x0+b.x1)/2e3, cz=(b.y0+b.y1)/2e3, span=Math.max(b.x1-b.x0,b.y1-b.y0)/1e3;
