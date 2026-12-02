@@ -53,7 +53,7 @@ th{background:var(--soft)}
   <h1>주방 실측 양식 사용법</h1>
   <p class="lead">현장에서 잰 대로 장 목록만 적으면 3D · 3D 오더 · 문짝 오더가 자동으로 만들어져요. 처음이면 <b>1번 예시</b>만 봐도 충분해요. 헷갈리는 건 아래 항목을 눌러 보세요.</p>
   <nav>
-    <a href="#example">예시</a><a href="#wall">A벽 · B벽</a><a href="#corner">코너</a><a href="#ledge">보조대</a><a href="#tall">키큰장</a><a href="#width">장 폭 · 문 크기</a><a href="#height">높이</a><a href="#ep">EP · 깊이</a><a href="#send">보내기</a><a href="#check">자주 하는 실수</a>
+    <a href="#example">예시</a><a href="#wall">A벽 · B벽</a><a href="#corner">코너</a><a href="#ledge">보조대</a><a href="#tall">키큰장</a><a href="#width">장 폭 · 문 크기</a><a href="#height">높이</a><a href="#ep">EP · 깊이</a><a href="#send">보내기</a><a href="#wardrobe">붙박이장</a><a href="#shoe">신발장</a><a href="#check">자주 하는 실수</a>
   </nav>
 </header>
 
@@ -268,6 +268,38 @@ th{background:var(--soft)}
     <li>벽마다 왼쪽 끝 · 오른쪽 끝이 벽인지 오픈인지 골랐다</li>
     <li>가스 · 수도는 <b>실제 있는 벽</b>을 골랐다 (일자 주방이면 A벽)</li>
     <li>양식은 <b>항상 새 주소</b>(inhwa1025.github.io/drawing/form/)에서 열었다</li>
+  </ul>
+  <a class="top" href="#top">↑ 맨 위로</a>
+</section>
+
+<section id="wardrobe">
+  <h2><span class="n">W</span>붙박이장 · 신발장 양식</h2>
+  <p>붙박이장과 신발장은 <b>같은 양식</b>이에요. 양식 맨 위에서 <b>붙박이장 / 신발장</b>을 골라요 (신발장 주소: inhwa1025.github.io/drawing/shoe/).</p>
+  <ul>
+    <li><b>칸</b>: 왼쪽부터 칸 폭(문이 차지하는 자리)과 문 수(1짝 · 2짝)를 적어요. 문 1짝은 그림의 문을 눌러 여는 방향(경첩)을 바꿔요.</li>
+    <li><b>칸 나누기</b>: 칸 아래 <b>+ 칸 나누기</b>를 누르면 위에서부터 구역마다 <b>높이 · 봉 · 선반 개수 · 서랍 개수 · 서랍 높이</b>를 적어요. 마지막 구역 높이를 비우면 남는 만큼 자동이에요. 합계가 몸통과 다르면 빨갛게 떠요.</li>
+    <li>예 (덕산 안방): 1번 위 1060 봉 / 아래 서랍 1개 250 · 3번 위 400 (분리대만) / 아래 봉.</li>
+  </ul>
+</section>
+<section id="shoe">
+  <h2><span class="n">S</span>신발장: 띄움 · 옆판</h2>
+  <svg viewBox="0 0 900 760" role="img" aria-label="신발장 예시: 폭 1420 = 옆판 95 + 820 + 410 + 옆판 95, 높이 2000 = 몰딩 80 + 몸통 1720 + 띄움 200, 깊이 350" style="width:100%;height:auto;background:#fff;border:1px solid #d5dadb;border-radius:10px">
+    <rect x="150" y="80" width="600" height="34" fill="#f4d9a8" stroke="#333" stroke-width="3"/><text x="450" y="104" text-anchor="middle" font-size="22" font-weight="700">몰딩 80</text>
+    <rect x="150" y="114" width="40" height="566" fill="#f4d9a8" stroke="#333" stroke-width="3"/><rect x="710" y="114" width="40" height="566" fill="#f4d9a8" stroke="#333" stroke-width="3"/>
+    <text x="170" y="400" font-size="20" font-weight="700" transform="rotate(-90 170 400)" text-anchor="middle">옆판 95</text><text x="730" y="400" font-size="20" font-weight="700" transform="rotate(-90 730 400)" text-anchor="middle">옆판 95</text>
+    <rect x="190" y="114" width="347" height="482" fill="#f3f3f1" stroke="#333" stroke-width="3"/><rect x="537" y="114" width="173" height="482" fill="#f3f3f1" stroke="#333" stroke-width="3"/>
+    <line x1="363" y1="114" x2="363" y2="596" stroke="#999" stroke-width="2" stroke-dasharray="8 6"/>
+    <text x="363" y="360" text-anchor="middle" font-size="34" font-weight="800">820</text><text x="363" y="395" text-anchor="middle" font-size="18">문 2짝</text>
+    <text x="623" y="360" text-anchor="middle" font-size="34" font-weight="800">410</text><text x="623" y="395" text-anchor="middle" font-size="18">문 1짝</text>
+    <text x="450" y="650" text-anchor="middle" font-size="24" font-weight="700" fill="#1d5c74">↑ 아래 띄움 200 (빈 공간)</text>
+    <line x1="80" y1="680" x2="820" y2="680" stroke="#333" stroke-width="3"/><text x="40" y="690" font-size="18">바닥</text>
+    <text x="450" y="50" text-anchor="middle" font-size="28" font-weight="800">전체 폭 1420 · 높이 2000 · 깊이 350</text>
+  </svg>
+  <ul>
+    <li><b>전체 높이</b>는 바닥부터 몰딩 위까지 (예: 2000). <b>아래 띄움</b>은 바닥부터 장 밑까지 빈 공간 (예: 200) — 걸레받이 판이 없어요.</li>
+    <li><b>옆판</b>(지지대)은 바닥까지 내려와요. 왼쪽 · 오른쪽 폭을 적어요 (예: 95). 폭 합계 = 옆판 + 칸들 + 옆판 = 전체 폭.</li>
+    <li>몸통 높이 = 전체 높이 − 몰딩 − 띄움 (예: 2000 − 80 − 200 = 1720). 양식에 자동으로 나와요.</li>
+    <li>칸이 두 개면(820 · 410) 칸을 두 줄로 적어요. 칸 사이는 칸막이로 나뉘어요. 안은 기본 <b>신발장 선반</b>이고, 선반 개수를 바꾸려면 <b>칸 나누기</b>에서 적어요.</li>
   </ul>
   <a class="top" href="#top">↑ 맨 위로</a>
 </section>

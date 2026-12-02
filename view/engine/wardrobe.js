@@ -9,6 +9,7 @@ const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"
 const WR=KD.WR={};
 
 WR.DEF={H:2300, top:100, base:60, D:600, fill:0};
+WR.DEF_SHOE={H:2000, top:80, base:200, D:350, fill:0}; // 신발장: base = 아래 띄움 (걸레받이 판 없음, 옆판이 바닥까지)
 WR.DOORS=['문 2짝','문 1짝','문 없음 (오픈)'];
 /* 내부 구성. 칸 몸통 높이 h 기준으로 선반(shelf) · 옷봉(rod) · 서랍(drawer) 위치를 만든다 (z = 몸통 바닥에서) */
 WR.INNER={
@@ -17,6 +18,7 @@ WR.INNER={
   '봉 + 선반':       h=>[{k:'shelf',z:h-350},{k:'rod',z:h-410},{k:'shelf',z:900},{k:'shelf',z:450}],
   '서랍 + 봉':       h=>[{k:'shelf',z:h-350},{k:'rod',z:h-410},{k:'shelf',z:620},{k:'drawer',z0:0,z1:200},{k:'drawer',z0:205,z1:405},{k:'drawer',z0:410,z1:610}],
   '선반장':          h=>{ const n=Math.max(3,Math.round(h/360)), out=[]; for(let i=1;i<n;i++) out.push({k:'shelf',z:Math.round(h*i/n)}); return out; },
+  '신발장 선반':     h=>{ const n=Math.max(4,Math.round(h/300)), out=[]; for(let i=1;i<n;i++) out.push({k:'shelf',z:Math.round(h*i/n)}); return out; },
   '빈칸 (메모 참고)': ()=>[]
 };
 WR.INNER_LIST=Object.keys(WR.INNER);
@@ -45,19 +47,18 @@ WR.RULES={confirmed:false, note:'업자 손스케치 1건 (2026-11-30): 1070칸 
   addH:35,      // 문 높이 = 몸통 높이 + 35  (2120 + 35 = 2155)
   step:.5};
 const snap=(x,s)=>Math.round(x/s)*s;
-
 WR.fromForm=function(S){
-  const W=[], D=WR.DEF;
+  const W=[], shoe=S.type==='shoe', D=shoe?WR.DEF_SHOE:WR.DEF, DI=shoe?'신발장 선반':'긴 옷 (봉 1개)';
   const H=num(S.H)||D.H, top=num(S.top)??D.top, base=num(S.base)??D.base, dep=num(S.D)||D.D, fl=num(S.fl)||0, fr=num(S.fr)||0;
   if(!num(S.H)) W.push(`전체 높이가 없어 ${D.H}으로 그렸어요.`);
   const units=[]; let x=fl; const bh0=H-top-base;
   (S.units||[]).filter(u=>num(u.w)).forEach((u,i)=>{ const w=num(u.w), d=WR.DOORS.includes(u.doors)?u.doors:(w>=700?'문 2짝':'문 1짝');
-    const n=d==='문 2짝'?2:d==='문 1짝'?1:0, inner=WR.INNER[u.in]?u.in:'긴 옷 (봉 1개)', secs=WR.secs(u,bh0);
-    if(!WR.INNER[u.in]&&!secs) W.push(`${i+1}번 칸(${w}) 내부 구성이 없어 '긴 옷'으로 그렸어요.`);
+    const n=d==='문 2짝'?2:d==='문 1짝'?1:0, inner=WR.INNER[u.in]?u.in:DI, secs=WR.secs(u,bh0);
+    if(!WR.INNER[u.in]&&!secs) W.push(`${i+1}번 칸(${w}) 내부 구성이 없어 '${DI}'으로 그렸어요.`);
     units.push({idx:i+1,w,x0:x,x1:x+w,n,doors:d,hinge:u.h==='R'?'R':'L',inner,secs,label:secs?secs.map(WR.secText).join(' / '):inner}); x+=w; });
   const sum=x+fr, Wt=num(S.W)||sum;
   if(!num(S.W)&&sum) W.push(`전체 폭이 없어 칸 합계 ${sum}으로 그렸어요.`);
-  const job={kind:'wardrobe',meta:{site:S.site||'현장 미입력',company:S.company||'',date:S.date||'',room:S.room||''},
+  const job={kind:'wardrobe',type:shoe?'shoe':'wardrobe',typeName:shoe?'신발장':'붙박이장',lift:shoe,meta:{site:S.site||'현장 미입력',company:S.company||'',date:S.date||'',room:S.room||''},
     W:Wt,H,top,base,D:dep,fl,fr,bodyH:H-top-base,units,sum,warnings:W,src:S,
     opts:{door:Object.keys(KD.FIN).find(k=>KD.FIN[k].name===(S.fin||{}).door)||'wg', body:WR.BODY_FORM[(S.fin||{}).body]||'white', handle:KD.HANDLES&&KD.HANDLES[(S.fin||{}).handle]||'channel'}};
   job.issues=WR.issues(S,job);
@@ -83,7 +84,7 @@ WR.issues=function(S,job){
   if(!num(S.H)) add('must','H','전체 높이(바닥에서 천장까지)가 비어 있어요. 문 높이가 여기서 정해져요.',`${D.H}으로 그렸어요. 실제와 다르면 문 높이가 달라져요.`,`높이 미측정 → ${D.H} 기준`);
   else if(num(S.H)<1500) add('must','H',`전체 높이 ${num(S.H)} — mm로 적어주세요 (예: 228cm → 2280).`,`${num(S.H)}mm로 그렸어요.`);
   if(num(S.top)==null) add('check','top','상부 몰딩(천장 쪽 막음) 높이가 비어 있어요. 없으면 0을 적어주세요.',`${D.top}으로 그렸어요.`);
-  if(num(S.base)==null) add('check','base','걸레받이(바닥 쪽) 높이가 비어 있어요. 없으면 0을 적어주세요.',`${D.base}으로 그렸어요.`);
+  if(num(S.base)==null) add('check','base',S.type==='shoe'?'아래 띄움(바닥 ↔ 장 밑) 높이가 비어 있어요.':'걸레받이(바닥 쪽) 높이가 비어 있어요. 없으면 0을 적어주세요.',`${S.type==='shoe'?WR.DEF_SHOE.base:D.base}으로 그렸어요.`);
   if(!num(S.D)) add('check','D','깊이가 비어 있어요.',`${D.D}으로 그렸어요.`);
   const us=(S.units||[]);
   if(!us.some(u=>num(u.w))) add('must','units.0.w','칸이 하나도 없어요. 왼쪽부터 칸 폭을 적어주세요.','장 없이 벽만 그렸어요.');
@@ -93,11 +94,11 @@ WR.issues=function(S,job){
     if(w&&hasSec){ const bh=(num(S.H)||D.H)-(num(S.top)??D.top)-(num(S.base)??D.base), L=u.sec.filter(s=>s&&(num(s.h)||s.rod==='있음'||num(s.dn)||num(s.sh))), fx=L.reduce((a,s)=>a+(num(s.h)||0),0), bl=L.some(s=>!num(s.h));
       if(bl?fx>=bh:fx!==bh) add('must',`units.${i}.sec`,`${i+1}번 칸 나누기 높이 합계 ${fx} / 몸통 ${bh} → ${bh>fx?(bh-fx)+' 남음':(fx-bh)+' 넘침'}. 마지막 칸 높이를 비우면 남는 만큼 자동이에요.`,'적은 높이대로 그렸어요.');
       for(const s of L) if(num(s.dn)&&num(s.dh)&&num(s.h)&&num(s.dn)*num(s.dh)>num(s.h)) add('must',`units.${i}.sec`,`${i+1}번 칸 서랍 ${num(s.dn)}×${num(s.dh)}가 구역 높이 ${num(s.h)}보다 커요.`,'적은 대로 그렸어요.'); }
-    if(w&&!u.in&&!hasSec) add('must',`units.${i}.in`,`${i+1}번 칸(${w}) 내부 구성을 안 골랐어요 (긴 옷 / 2단 / 선반 …).`,`'긴 옷 (봉 1개)'로 그렸어요.`);
+    if(w&&!u.in&&!hasSec) add('must',`units.${i}.in`,`${i+1}번 칸(${w}) 내부 구성을 안 골랐어요 (긴 옷 / 2단 / 선반 …).`,S.type==='shoe'?`'신발장 선반'으로 그렸어요.`:`'긴 옷 (봉 1개)'로 그렸어요.`);
     if(w&&u.doors==='문 1짝'&&w>650) add('check',`units.${i}.doors`,`${i+1}번 칸 ${w}에 문 1짝이면 문 폭이 ${w-4}로 넓어요. 2짝 아닌가요?`,'적은 대로 그렸어요.');
     if(!w&&(u.in||u.doors)) add('must',`units.${i}.w`,`${i+1}번 칸 폭이 비어 있어요.`,'그 칸은 빠지고 그렸어요.'); });
   if(job&&num(S.W)&&job.sum&&job.sum!==num(S.W)){ const d=num(S.W)-job.sum;
-    add('must','fl',`폭 합계가 안 맞아요: 휠라 ${job.fl} + 칸 ${job.sum-job.fl-job.fr} + 휠라 ${job.fr} = ${job.sum} / 전체 ${num(S.W)} → ${d>0?d+' 남음':(-d)+' 넘침'}. 남는 만큼 휠라(마감 막음)로 메우나요?`,
+    add('must','fl',`폭 합계가 안 맞아요: ${job.lift?'옆판':'휠라'} ${job.fl} + 칸 ${job.sum-job.fl-job.fr} + ${job.lift?'옆판':'휠라'} ${job.fr} = ${job.sum} / 전체 ${num(S.W)} → ${d>0?d+' 남음':(-d)+' 넘침'}. 남는 만큼 휠라(마감 막음)로 메우나요?`,
       d>0?'남는 자리를 빈칸으로 그렸어요.':'벽을 넘어가게 그렸어요.'); }
   const f=S.fin||{};
   if(!f.door) add('must','fin.door','문 색을 안 골랐어요.',`${KD.FIN.wg.name}으로 그렸어요.`,`문 색 미정 → ${KD.FIN.wg.name}로 표시`);
@@ -143,9 +144,9 @@ WR.elev=function(job,st,view){
   s+=`<text class="wts" x="-280" y="-20">천장</text><text class="wts" x="-280" y="${H+50}">바닥</text>`;
   // 몰딩 · 걸레받이 · 휠라 (문 색)
   if(job.top) s+=`<rect x="0" y="0" width="${job.W}" height="${job.top}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
-  if(job.base) s+=`<rect x="0" y="${Y(job.base)}" width="${job.W}" height="${job.base}" fill="${dk?'#2a2d2f':'#d4d6d4'}" stroke="${INK}" stroke-width="3"/>`;
-  if(job.fl) s+=`<rect x="0" y="${Y(z1)}" width="${job.fl}" height="${job.bodyH}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
-  if(job.fr) s+=`<rect x="${job.W-job.fr}" y="${Y(z1)}" width="${job.fr}" height="${job.bodyH}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
+  if(job.base&&!job.lift) s+=`<rect x="0" y="${Y(job.base)}" width="${job.W}" height="${job.base}" fill="${dk?'#2a2d2f':'#d4d6d4'}" stroke="${INK}" stroke-width="3"/>`;
+  if(job.fl) s+=`<rect x="0" y="${Y(z1)}" width="${job.fl}" height="${job.lift?z1:job.bodyH}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
+  if(job.fr) s+=`<rect x="${job.W-job.fr}" y="${Y(z1)}" width="${job.fr}" height="${job.lift?z1:job.bodyH}" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
   const gapEnd=job.sum<job.W?[job.sum-job.fr,job.W-job.fr]:null;
   if(gapEnd&&gapEnd[1]>gapEnd[0]) s+=`<rect x="${gapEnd[0]}" y="${Y(z1)}" width="${gapEnd[1]-gapEnd[0]}" height="${job.bodyH}" fill="#fbe9d0" stroke="#c98a2b" stroke-dasharray="20 12" stroke-width="3"/>`;
   const drs=WR.doors(job);
@@ -252,8 +253,8 @@ WR.view3d=function(el){
     box(W+1600,H,20,wall,cx,H/2,-10,plain?'nol':undefined); if(!plain){ box(20,H,FR,wall,-10,H/2,FR/2); box(20,H,FR,wall,W+10,H/2,FR/2); }
     // 몰딩 · 휠라는 문 앞면과 같은 면 (마감판)
     if(j.top) box(W,j.top,FR-10,dm,cx,H-j.top/2,(FR+10)/2);
-    if(j.base) box(W,j.base,D-40,plain?mat('#d9d9d6'):mat(lum(F.color)<110?'#2a2d2f':'#cfd1cf'),cx,j.base/2,(D-40)/2);
-    if(j.fl) box(j.fl,bh,FR-10,dm,j.fl/2,z0+bh/2,(FR+10)/2); if(j.fr) box(j.fr,bh,FR-10,dm,W-j.fr/2,z0+bh/2,(FR+10)/2);
+    if(j.base&&!j.lift) box(W,j.base,D-40,plain?mat('#d9d9d6'):mat(lum(F.color)<110?'#2a2d2f':'#cfd1cf'),cx,j.base/2,(D-40)/2);
+    { const fh=j.lift?H-j.top:bh, fy=j.lift?fh/2:z0+bh/2; /* 신발장: 옆판(지지대)이 바닥까지 */ if(j.fl) box(j.fl,fh,FR-10,dm,j.fl/2,fy,(FR+10)/2); if(j.fr) box(j.fr,fh,FR-10,dm,W-j.fr/2,fy,(FR+10)/2); }
     const T18=18, inner=D-20;
     for(const u of j.units){ const ux=(u.x0+u.x1)/2;
       box(u.w,bh,T18,bm,ux,z0+bh/2,T18/2); box(T18,bh,inner,bm,u.x0+T18/2,z0+bh/2,inner/2); box(T18,bh,inner,bm,u.x1-T18/2,z0+bh/2,inner/2);
@@ -287,13 +288,13 @@ WR.view3d=function(el){
       // 구역 높이: 칸 오른쪽 안에 세로 치수선 (몸통 짜는 숫자)
       if(u.secs){ const xd=u.x1-70; for(const s of u.secs){ ln([[xd,z0+s.z0,zi],[xd,z0+s.z1,zi]]); for(const y of [s.z0,s.z1]) ln([[xd-30,z0+y,zi],[xd+30,z0+y,zi]]);
           ftext(`높이 ${Math.round(s.h)}`,xd-48,z0+(s.z0+s.z1)/2,zi,Math.min(80,s.h*.22),{rot:Math.PI/2,c:'#b42318'}); } }
-      else ftext(u.inner,cxu,z0+(big.z0+big.z1)/2-h*1.1,zi,Math.min(70,h*.35),{c:'#555',w:600});
+      else if(!j.lift) ftext(u.inner,cxu,z0+(big.z0+big.z1)/2-h*1.1,zi,Math.min(70,h*.35),{c:'#555',w:600});
       for(const p of WR.parts(u,bh)){ if(p.k==='drawer') ftext(`서랍 ${Math.round(p.h||p.z1-p.z0)}`,cxu,z0+(p.z0+p.z1)/2,j.D+8,Math.min(60,(p.z1-p.z0)*.4),{c:'#111'});
         if(p.k==='rod') ftext('옷봉',cxu,z0+p.z-90,zi,70,{c:'#111'}); } }
     // 깊이: 오른쪽 옆면 위에 (정면만 보이면 깊이를 모름 → 비스듬히 보는 시점 + 옆면 글자)
     { const xr=W+40, yy=H+60; ln([[xr,yy,0],[xr,yy,j.D+20]]); for(const zz of [0,j.D+20]) ln([[xr,yy-35,zz],[xr,yy+35,zz]]); ln([[W,H,0],[xr,yy,0]]); ln([[W,H,j.D+20],[xr,yy,j.D+20]]); /* 오른쪽 위 모서리에 깊이 치수 (앞에서 읽히게 글자는 정면) */
       ftext(`깊이 ${j.D}`,xr+200,yy+60,j.D+20,100,{c:'#111'}); }
-    for(const [w,x] of [[j.fl,j.fl/2],[j.fr,W-j.fr/2]]) if(w) ftext(`휠라 ${w}`,x,z0+bh/2,z,Math.min(72,w*.65),{rot:Math.PI/2});
+    for(const [w,x] of [[j.fl,j.fl/2],[j.fr,W-j.fr/2]]) if(w) ftext(`${j.lift?'옆판':'휠라'} ${w}`,x,z0+bh/2,z,Math.min(72,w*.65),{rot:Math.PI/2});
     // 위: 칸 치수선 + 전체 폭
     const xs=[0]; if(j.fl) xs.push(j.fl); for(const u of j.units) xs.push(u.x1); if(j.fr) xs.push(W); const ys=H+140, yt=H+400;
     ln([[0,ys,z],[W,ys,z]]); for(const x of xs){ ln([[x,ys-40,z],[x,ys+60,z]]); ln([[x-18,ys-18,z],[x+18,ys+18,z]]); }
@@ -301,7 +302,7 @@ WR.view3d=function(el){
     ln([[0,yt,z],[W,yt,z]]); for(const x of [0,W]){ ln([[x,yt-40,z],[x,ys,z]]); ln([[x-18,yt-18,z],[x+18,yt+18,z]]); }
     ftext(`전체 폭 ${Math.round(W)}`,W/2,yt+80,z,110);
     // 왼쪽: 높이 (몸통 짜는 숫자)
-    const x=-260, segs=[[0,z0,'걸레받이'],[z0,z0+bh,'몸통'],[H-j.top,H,'몰딩']].filter(([a,b])=>b-a>1);
+    const x=-260, segs=[[0,z0,j.lift?'아래 띄움':'걸레받이'],[z0,z0+bh,'몸통'],[H-j.top,H,'몰딩']].filter(([a,b])=>b-a>1);
     for(const [a,b,name] of segs){ const hh=Math.round(b-a), t=`${name} ${hh}`; ln([[x,a,z],[x,b,z]]); for(const y of [a,b]){ ln([[x-40,y,z],[x+220,y,z]]); ln([[x-18,y-18,z],[x+18,y+18,z]]); }
       if(hh<250) ftext(t,x-60-t.length*38,(a+b)/2,z,78); else ftext(t,x-70,(a+b)/2,z,95,{rot:Math.PI/2}); }
     ln([[x-260,0,z],[x-260,H,z]]); for(const y of [0,H]) ln([[x-300,y,z],[x-220,y,z]]); ftext(`전체 높이 ${Math.round(H)}`,x-330,H/2,z,80,{rot:Math.PI/2,c:'#333'});
@@ -311,7 +312,7 @@ WR.view3d=function(el){
   function setOpen(v){ open=v; for(const p of doors) p.rotation.y=v?(p.userData.L?-1:1)*Math.PI*.58:0; if(gapBack) gapBack.visible=!v; }
   function fit(){ if(!job) return; const W=job.W, H=job.H, asp=cam.aspect||1.4;
     if(plain){ const w2=W+1900, h2=H+1500; ctl.target.set(W/2-80,H*.5+420,job.D/2); const dist=Math.max(w2/asp,h2)*1.12+900; cam.position.set(W/2-80+W*.42,H*.62+420,job.D+dist*.95); /* 오른쪽에서 비스듬히: 옆면 깊이가 보이게 */ ctl.update(); return; }
-    ctl.target.set(W/2,H*.48,job.D/2); const dist=Math.max(W/asp,H)*1.25+2600;
+    ctl.target.set(W/2,H*.48,job.D/2); const dist=Math.max(W/asp,H)*1.25+Math.min(2600,W*.6+700); /* 작은 장(신발장)은 더 가깝게 */
     cam.position.set(W/2+W*.28,H*.62,job.D+dist); ctl.update(); }
   function size(){ const w=el.clientWidth||800, h=el.clientHeight||500; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }
   new ResizeObserver(()=>{ size(); }).observe(el); size();
@@ -351,7 +352,7 @@ WR.order=function(job,st,opt={}){
   if(!R.confirmed) warnings.push('문 높이 공제(몸통 + 35)는 업자 스케치 1건 기준이에요. 확인 필요');
   const g={}; for(const x of rows){ const k=[x.W,x.H].join('|'); (g[k]=g[k]||{finish:fin,kind:'문',W:x.W,H:x.H,qty:0,nos:[]}); g[k].qty++; g[k].nos.push(x.no); }
   const groups=Object.values(g).sort((a,b)=>b.H-a.H||b.W-a.W);
-  return {rows,groups,warnings,edited,rules:R,walls:[{title:'붙박이장',rows}],totals:{문:rows.length,서랍:0,플랩:0,인출:0}};
+  return {rows,groups,warnings,edited,rules:R,walls:[{title:job.typeName||'붙박이장',rows}],totals:{문:rows.length,서랍:0,플랩:0,인출:0}};
 };
 WR.setDoorEdit=function(S,d,ax,val){ const m=d.src; if(!m) return false; const v=parseFloat(val);
   const dw=Array.isArray(m.dw)?m.dw.slice():[]; while(dw.length<=d.i) dw.push(null);
@@ -364,7 +365,7 @@ WR.orderPage=function(job,st,o,sign={},opt={}){
   const PW=2100, PH=2970, M=80, F="font-family:'Malgun Gothic','Apple SD Gothic Neo','IBM Plex Sans KR',sans-serif", INK='#1b2427', MUT='#5a676c', RED='#b3261e', BLUE='#1d5c74', EDIT='#c2410c';
   const t=(x,y,s,o2={})=>`<text x="${x}" y="${y}" style="${F};font-size:${o2.size||26}px;font-weight:${o2.w||400};fill:${o2.c||INK}" ${o2.a?`text-anchor="${o2.a}"`:''}>${esc(s)}</text>`;
   const door=KD.FIN[(st&&st.door)||job.opts.door]||KD.FIN.wg, body=WR.BODY[(st&&st.body)||job.opts.body]||WR.BODY.white;
-  let s=t(M,M+56,opt.title||'문짝 오더 · 붙박이장',{size:54,w:700})+t(PW-M,M+30,`${job.meta.site}${job.meta.room?' · '+job.meta.room:''} · ${job.meta.company||'-'}`,{size:28,a:'end',w:600})
+  let s=t(M,M+56,opt.title||`문짝 오더 · ${job.typeName||'붙박이장'}`,{size:54,w:700})+t(PW-M,M+30,`${job.meta.site}${job.meta.room?' · '+job.meta.room:''} · ${job.meta.company||'-'}`,{size:28,a:'end',w:600})
     +t(PW-M,M+68,`문 ${door.name} · 속장 ${body.name.replace(' (속장)','')} · 손잡이 ${KD.HANDLE_NAME[(st&&st.handle)||'channel']||''}`,{size:24,a:'end',c:MUT})
     +`<line x1="${M}" y1="${M+92}" x2="${PW-M}" y2="${M+92}" stroke="${INK}" stroke-width="3"/>`;
   // 위: 정면 (칸 크기 + 문 번호)
@@ -372,7 +373,7 @@ WR.orderPage=function(job,st,o,sign={},opt={}){
   const X=x=>ox+x*sc, Y=z=>oy+(job.H-z)*sc, z0=job.base, z1=job.H-job.top;
   s+=`<rect x="${X(0)}" y="${Y(job.H)}" width="${job.W*sc}" height="${job.H*sc}" fill="#f7f6f2" stroke="#aeb6b9" stroke-width="1.5"/>`;
   if(job.top) s+=`<rect x="${X(0)}" y="${Y(job.H)}" width="${job.W*sc}" height="${job.top*sc}" fill="#eceae4" stroke="#aeb6b9"/>`;
-  if(job.base) s+=`<rect x="${X(0)}" y="${Y(job.base)}" width="${job.W*sc}" height="${job.base*sc}" fill="#e2e4e2" stroke="#aeb6b9"/>`;
+  if(job.base&&!job.lift) s+=`<rect x="${X(0)}" y="${Y(job.base)}" width="${job.W*sc}" height="${job.base*sc}" fill="#e2e4e2" stroke="#aeb6b9"/>`;
   for(const d of o.rows){ const x0=X(d.x0)+2, x1=X(d.x1)-2, y0=Y(z1)+2, y1=Y(z0)-2, w=x1-x0, h=y1-y0;
     s+=`<g data-no="${d.no}" style="cursor:pointer"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${d.edited?'#fde7d6':'#f4f4f1'}" stroke="${d.edited?EDIT:INK}" stroke-width="2"/>`;
     const hx=d.hinge==='우'?x1:x0, tx=d.hinge==='우'?x0:x1; s+=`<path d="M${tx} ${y0+4}L${hx} ${y0+h/2}L${tx} ${y1-4}" fill="none" stroke="#9aa3a7" stroke-width="1.2" stroke-dasharray="5 4"/>`;
@@ -405,7 +406,7 @@ WR.api={order:WR.order, pages:(job,st,o,sign,opt)=>[WR.orderPage(job,st,o,sign,o
 /* 고객용 묶음: 표지(3D) · 정면 · 내부 · 평면 · 문짝 오더 (KD.svgToCanvas · fileBase는 pack.js) */
 function cover(job,st,v3,W){ const k=W/2400, c=document.createElement('canvas'); c.width=W; c.height=Math.round(1900*k); const g=c.getContext('2d'), F="'IBM Plex Sans KR','Malgun Gothic',sans-serif";
   g.fillStyle='#fbfaf6'; g.fillRect(0,0,W,c.height); if(v3) g.drawImage(v3.capture(W,Math.round(1440*k)),0,230*k); g.scale(k,k); if(!v3){ g.fillStyle='#e4e6e6'; g.fillRect(0,230,2400,1440); }
-  g.fillStyle='#1b2427'; g.font=`700 84px ${F}`; g.fillText(`${job.meta.site} 붙박이장 시안`,90,125);
+  g.fillStyle='#1b2427'; g.font=`700 84px ${F}`; g.fillText(`${job.meta.site} ${job.typeName||'붙박이장'} 시안`,90,125);
   g.fillStyle='#5a676c'; g.font=`500 44px ${F}`; g.fillText([job.meta.room,job.meta.company,job.meta.date].filter(Boolean).join('  ·  '),92,190);
   [['문 색',KD.FIN[st.door].name,KD.FIN[st.door].color],['속장',WR.BODY[st.body].name.replace(' (속장)',''),WR.BODY[st.body].color]].forEach(([a,b,col],i)=>{ const x=90+i*1110, y=1720;
     g.fillStyle=col; g.fillRect(x,y,120,120); g.strokeStyle='#8a9296'; g.lineWidth=3; g.strokeRect(x,y,120,120); g.fillStyle='#6a7478'; g.font=`500 38px ${F}`; g.fillText(a,x+150,y+45); g.fillStyle='#1b2427'; g.font=`600 52px ${F}`; g.fillText(b,x+150,y+108); });
@@ -419,8 +420,8 @@ WR.packPages=async function(job,st,v3,W){ if(document.fonts&&document.fonts.read
 WR.packFile=async function(job,st,v3,kind){ const pg=await WR.packPages(job,st,v3,kind==='pdf'?2400:1440), base=KD.fileBase(job);
   if(kind==='pdf'){ if(!window.jspdf) throw new Error('PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); const PW=842; let pdf=null;
     for(const c of pg){ const PH=PW*c.height/c.width, o=PH>PW?'p':'l'; if(!pdf) pdf=new window.jspdf.jsPDF({unit:'pt',format:[PW,PH],orientation:o,compress:true}); else pdf.addPage([PW,PH],o); pdf.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,PW,PH); }
-    return {blob:pdf.output('blob'),name:`${base}_붙박이장도면.pdf`}; }
+    return {blob:pdf.output('blob'),name:`${base}_${job.typeName||'붙박이장'}도면.pdf`}; }
   const gap=40, W=pg[0].width, H=pg.reduce((s,c)=>s+c.height,0)+gap*(pg.length-1), c=document.createElement('canvas'); c.width=W; c.height=H;
   const g=c.getContext('2d'); g.fillStyle='#d9dcdc'; g.fillRect(0,0,W,H); let y=0; for(const p of pg){ g.drawImage(p,0,y); y+=p.height+gap; }
-  return {blob:await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),name:`${base}_붙박이장도면.jpg`}; };
+  return {blob:await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),name:`${base}_${job.typeName||'붙박이장'}도면.jpg`}; };
 })(window.KD);
