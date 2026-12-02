@@ -9,7 +9,7 @@ const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"
 const WR=KD.WR={};
 
 WR.DEF={H:2300, top:100, base:60, D:600, fill:0};
-WR.DEF_SHOE={H:2000, top:80, base:200, D:350, fill:0}; // 신발장: base = 아래 띄움 (걸레받이 판 없음, 옆판이 바닥까지)
+WR.DEF_SHOE={H:2280, top:80, base:200, D:350, fill:0}; // 신발장: base = 아래 띄움 (걸레받이 판 없음, 옆판이 바닥까지)
 WR.DOORS=['문 2짝','문 1짝','문 없음 (오픈)'];
 /* 내부 구성. 칸 몸통 높이 h 기준으로 선반(shelf) · 옷봉(rod) · 서랍(drawer) 위치를 만든다 (z = 몸통 바닥에서) */
 WR.INNER={

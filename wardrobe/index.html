@@ -266,7 +266,7 @@ const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"
 const WR=KD.WR={};
 
 WR.DEF={H:2300, top:100, base:60, D:600, fill:0};
-WR.DEF_SHOE={H:2000, top:80, base:200, D:350, fill:0}; // 신발장: base = 아래 띄움 (걸레받이 판 없음, 옆판이 바닥까지)
+WR.DEF_SHOE={H:2280, top:80, base:200, D:350, fill:0}; // 신발장: base = 아래 띄움 (걸레받이 판 없음, 옆판이 바닥까지)
 WR.DOORS=['문 2짝','문 1짝','문 없음 (오픈)'];
 /* 내부 구성. 칸 몸통 높이 h 기준으로 선반(shelf) · 옷봉(rod) · 서랍(drawer) 위치를 만든다 (z = 몸통 바닥에서) */
 WR.INNER={
@@ -775,7 +775,7 @@ function render(){ uid=0;
     <div class="f"><span>어느 방</span>${radio('room',ROOMS)}</div>
   </section>
   <section class="card"><h2>전체 치수 <small>mm · 벽에서 벽, 바닥에서 천장</small></h2>
-    <div class="grid2">${inp('W','전체 폭 (벽 ↔ 벽)',{num:1,ph:SHOE?'예: 1420':'예: 3420',req:1})}${inp('H',SHOE?'전체 높이 (바닥 ↔ 몰딩 위)':'전체 높이 (바닥 ↔ 천장)',{num:1,ph:SHOE?'예: 2000':'예: 2280',req:1})}</div>
+    <div class="grid2">${inp('W','전체 폭 (벽 ↔ 벽)',{num:1,ph:SHOE?'예: 1420':'예: 3420',req:1})}${inp('H',SHOE?'전체 높이 (바닥 ↔ 몰딩 위)':'전체 높이 (바닥 ↔ 천장)',{num:1,ph:'예: 2280',req:1})}</div>
     <div class="grid3">${inp('top','상부 몰딩',{num:1,ph:SHOE?'예: 80':'없으면 0'})}${inp('base',SHOE?'아래 띄움 (바닥 ↔ 장 밑)':'걸레받이',{num:1,ph:SHOE?'예: 200':'없으면 0'})}${inp('D','깊이',{num:1,ph:SHOE?'350':'600'})}</div>
     <div class="grid2">${inp('fl',SHOE?'왼쪽 옆판 (바닥까지 · 지지대)':'왼쪽 휠라 (마감 막음)',{num:1,ph:SHOE?'예: 95':'없으면 빈칸'})}${inp('fr',SHOE?'오른쪽 옆판':'오른쪽 휠라',{num:1,ph:SHOE?'예: 95':'없으면 빈칸'})}</div>
     <div id="hline">${hLine()}</div>
