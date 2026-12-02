@@ -18,14 +18,14 @@ WR.INNER={
   '봉 + 선반':       h=>[{k:'shelf',z:h-350},{k:'rod',z:h-410},{k:'shelf',z:900},{k:'shelf',z:450}],
   '서랍 + 봉':       h=>[{k:'shelf',z:h-350},{k:'rod',z:h-410},{k:'shelf',z:620},{k:'drawer',z0:0,z1:200},{k:'drawer',z0:205,z1:405},{k:'drawer',z0:410,z1:610}],
   '선반장':          h=>{ const n=Math.max(3,Math.round(h/360)), out=[]; for(let i=1;i<n;i++) out.push({k:'shelf',z:Math.round(h*i/n)}); return out; },
-  '신발장 선반':     h=>{ const n=Math.max(4,Math.round(h/300)), out=[]; for(let i=1;i<n;i++) out.push({k:'shelf',z:Math.round(h*i/n)}); return out; },
+  '신발장 선반':     h=>[{k:'shelf',z:Math.round(h/2)}], // 몸통을 절반으로 가르는 칸막이 1개 (덕산 스케치 2026-12-02)
   '빈칸 (메모 참고)': ()=>[]
 };
 WR.INNER_LIST=Object.keys(WR.INNER);
 /* 칸 나누기 (2026-12-02 덕산 안방 업자 스케치): 칸마다 위에서부터 구역 [{h, rod:'있음', sh:선반 수, dn:서랍 수, dh:서랍 높이}].
  * 높이를 비운 구역은 남는 높이를 나눠 가진다. 구역이 있으면 '내부 구성' 대신 이걸로 그린다 (예전 데이터는 그대로 INNER) */
 WR.ROD=['없음','있음'];
-WR.secs=function(u,bh){ const L=(u.sec||[]).filter(s=>s&&(num(s.h)||s.rod==='있음'||num(s.dn)||num(s.sh)||num(s.dh))); if(!L.length) return null;
+WR.secs=function(u,bh){ /* 빈 구역도 '나머지'로 남김 (신발장 820 아래 1000, 2026-12-02) */ const L=(u.sec||[]).filter(Boolean); if(!L.some(s=>num(s.h)||s.rod==='있음'||num(s.dn)||num(s.sh)||num(s.dh))) return null;
   const fixed=L.reduce((a,s)=>a+(num(s.h)||0),0), blanks=L.filter(s=>!num(s.h)).length, rest=Math.max(0,bh-fixed);
   let top=bh; return L.map(s=>{ const h=num(s.h)||(blanks?Math.round(rest/blanks):0), z1=top, z0=top-h; top=z0;
     return {z0,z1,h,rod:s.rod==='있음',sh:num(s.sh)||0,dn:num(s.dn)||0,dh:num(s.dh)||0,auto:!num(s.h)}; }); };
@@ -91,7 +91,7 @@ WR.issues=function(S,job){
   us.forEach((u,i)=>{ const w=num(u.w);
     if(w&&w<150) add('must',`units.${i}.w`,`${i+1}번 칸 폭 ${w} — mm 맞나요? (예: 107cm → 1070)`,`${w}mm로 그렸어요.`);
     const hasSec=(u.sec||[]).some(s=>s&&(num(s.h)||s.rod==='있음'||num(s.dn)||num(s.sh)));
-    if(w&&hasSec){ const bh=(num(S.H)||D.H)-(num(S.top)??D.top)-(num(S.base)??D.base), L=u.sec.filter(s=>s&&(num(s.h)||s.rod==='있음'||num(s.dn)||num(s.sh))), fx=L.reduce((a,s)=>a+(num(s.h)||0),0), bl=L.some(s=>!num(s.h));
+    if(w&&hasSec){ const bh=(num(S.H)||D.H)-(num(S.top)??D.top)-(num(S.base)??D.base), L=u.sec.filter(Boolean), fx=L.reduce((a,s)=>a+(num(s.h)||0),0), bl=L.some(s=>!num(s.h));
       if(bl?fx>=bh:fx!==bh) add('must',`units.${i}.sec`,`${i+1}번 칸 나누기 높이 합계 ${fx} / 몸통 ${bh} → ${bh>fx?(bh-fx)+' 남음':(fx-bh)+' 넘침'}. 마지막 칸 높이를 비우면 남는 만큼 자동이에요.`,'적은 높이대로 그렸어요.');
       for(const s of L) if(num(s.dn)&&num(s.dh)&&num(s.h)&&num(s.dn)*num(s.dh)>num(s.h)) add('must',`units.${i}.sec`,`${i+1}번 칸 서랍 ${num(s.dn)}×${num(s.dh)}가 구역 높이 ${num(s.h)}보다 커요.`,'적은 대로 그렸어요.'); }
     if(w&&!u.in&&!hasSec) add('must',`units.${i}.in`,`${i+1}번 칸(${w}) 내부 구성을 안 골랐어요 (긴 옷 / 2단 / 선반 …).`,S.type==='shoe'?`'신발장 선반'으로 그렸어요.`:`'긴 옷 (봉 1개)'로 그렸어요.`);
@@ -255,6 +255,12 @@ WR.view3d=function(el){
     if(j.top) box(W,j.top,FR-10,dm,cx,H-j.top/2,(FR+10)/2);
     if(j.base&&!j.lift) box(W,j.base,D-40,plain?mat('#d9d9d6'):mat(lum(F.color)<110?'#2a2d2f':'#cfd1cf'),cx,j.base/2,(D-40)/2);
     { const fh=j.lift?H-j.top:bh, fy=j.lift?fh/2:z0+bh/2; /* 신발장: 옆판(지지대)이 바닥까지 */ if(j.fl) box(j.fl,fh,FR-10,dm,j.fl/2,fy,(FR+10)/2); if(j.fr) box(j.fr,fh,FR-10,dm,W-j.fr/2,fy,(FR+10)/2); }
+    /* 신발장 아래 띄움 = 빈 공간 (2026-12-02): 3D 오더는 연파랑 판 + X선, 실사는 바닥 그늘 + 뒷벽 어둡게 → 떠 있는 게 잘 보이게 */
+    if(j.lift&&j.base){ const lx0=j.fl||0, lx1=W-(j.fr||0), lw=lx1-lx0, lc=(lx0+lx1)/2;
+      if(plain){ const pm=new T.MeshBasicMaterial({color:0xdcebf5,transparent:true,opacity:.85,toneMapped:false,side:T.DoubleSide}); const p=new T.Mesh(new T.PlaneGeometry(lw,j.base),pm); p.position.set(lc,j.base/2,FR-15); grp.add(p);
+        const xm=new T.LineBasicMaterial({color:0x5b8fb0}); for(const [a,b] of [[[lx0,0],[lx1,j.base]],[[lx0,j.base],[lx1,0]]]) grp.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(a[0],a[1],FR-14),new T.Vector3(b[0],b[1],FR-14)]),xm)); }
+      else { const sm=new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.22,depthWrite:false}); const s=new T.Mesh(new T.PlaneGeometry(lw,D),sm); s.rotation.x=-Math.PI/2; s.position.set(lc,1,D/2); grp.add(s);
+        const bm=new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.12,depthWrite:false}); const b=new T.Mesh(new T.PlaneGeometry(lw,j.base),bm); b.position.set(lc,j.base/2,1); grp.add(b); } }
     const T18=18, inner=D-20;
     for(const u of j.units){ const ux=(u.x0+u.x1)/2;
       box(u.w,bh,T18,bm,ux,z0+bh/2,T18/2); box(T18,bh,inner,bm,u.x0+T18/2,z0+bh/2,inner/2); box(T18,bh,inner,bm,u.x1-T18/2,z0+bh/2,inner/2);
@@ -286,7 +292,7 @@ WR.view3d=function(el){
       const S=u.secs||[{z0:0,z1:bh,h:bh}], big=S.reduce((a,s)=>s.z1-s.z0>a.z1-a.z0?s:a,S[0]);
       // 칸 폭은 위 치수선에만 (문 안쪽에 크게 쓰지 않음, 2026-12-02)
       // 구역 높이: 칸 오른쪽 안에 세로 치수선 (몸통 짜는 숫자)
-      if(u.secs){ const xd=u.x1-70; for(const s of u.secs){ ln([[xd,z0+s.z0,zi],[xd,z0+s.z1,zi]]); for(const y of [s.z0,s.z1]) ln([[xd-30,z0+y,zi],[xd+30,z0+y,zi]]);
+      if(u.secs&&!j.lift){ const xd=u.x1-70; /* 신발장은 구역 높이(빨강) 안 씀 */ for(const s of u.secs){ ln([[xd,z0+s.z0,zi],[xd,z0+s.z1,zi]]); for(const y of [s.z0,s.z1]) ln([[xd-30,z0+y,zi],[xd+30,z0+y,zi]]);
           ftext(`높이 ${Math.round(s.h)}`,xd-48,z0+(s.z0+s.z1)/2,zi,Math.min(80,s.h*.22),{rot:Math.PI/2,c:'#b42318'}); } }
       else if(!j.lift) ftext(u.inner,cxu,z0+(big.z0+big.z1)/2-h*1.1,zi,Math.min(70,h*.35),{c:'#555',w:600});
       for(const p of WR.parts(u,bh)){ if(p.k==='drawer') ftext(`서랍 ${Math.round(p.h||p.z1-p.z0)}`,cxu,z0+(p.z0+p.z1)/2,j.D+8,Math.min(60,(p.z1-p.z0)*.4),{c:'#111'});
@@ -295,6 +301,7 @@ WR.view3d=function(el){
     { const xr=W+40, yy=H+60; ln([[xr,yy,0],[xr,yy,j.D+20]]); for(const zz of [0,j.D+20]) ln([[xr,yy-35,zz],[xr,yy+35,zz]]); ln([[W,H,0],[xr,yy,0]]); ln([[W,H,j.D+20],[xr,yy,j.D+20]]); /* 오른쪽 위 모서리에 깊이 치수 (앞에서 읽히게 글자는 정면) */
       ftext(`깊이 ${j.D}`,xr+200,yy+60,j.D+20,100,{c:'#111'}); }
     for(const [w,x] of [[j.fl,j.fl/2],[j.fr,W-j.fr/2]]) if(w) ftext(`${j.lift?'옆판':'휠라'} ${w}`,x,z0+bh/2,z,Math.min(72,w*.65),{rot:Math.PI/2});
+    if(j.lift&&j.base) ftext(`빈 공간 (띄움 ${j.base})`,((j.fl||0)+W-(j.fr||0))/2,j.base/2,j.D+40,Math.min(90,j.base*.42),{c:'#1d5c74'}); // 신발장 아래 빈 공간
     // 위: 칸 치수선 + 전체 폭
     const xs=[0]; if(j.fl) xs.push(j.fl); for(const u of j.units) xs.push(u.x1); if(j.fr) xs.push(W); const ys=H+140, yt=H+400;
     ln([[0,ys,z],[W,ys,z]]); for(const x of xs){ ln([[x,ys-40,z],[x,ys+60,z]]); ln([[x-18,ys-18,z],[x+18,ys+18,z]]); }
