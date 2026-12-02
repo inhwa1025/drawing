@@ -86,6 +86,10 @@ KD.formIssues=function(S,job){
 
   // 설비
   if(!num(util.gasX)) add('check','util.gasX','가스 위치(벽 왼쪽 끝에서 mm)가 비어 있어요.','가스 표시와 쿡탑 거리 검사를 빼고 그렸어요.');
+  // 모양에 없는 벽을 고름 (거제 2026-12-02: 일자인데 수도 B벽)
+  const ids=walls.slice(0,need).map(w=>w.id);
+  for(const [k,lab] of [['gasWall','가스'],['waterWall','수도 · 배수']]) if(util[k]&&!ids.includes(util[k]))
+    add('must','util.'+k,`모양이 ${S.shape}인데 ${lab}를 ${util[k]}벽으로 골랐어요. ${ids.join(' · ')}벽 중에서 골라주세요.`,`${lab} 표시를 빼고 그렸어요.`);
   if(!util.waterWall||!num(util.waterX)) add('check','util.waterX','수도 · 배수 위치가 비어 있어요.','수도 표시를 빼고 그렸어요.');
 
   // 기본 치수

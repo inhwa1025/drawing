@@ -213,6 +213,10 @@ KD.view3d=function(host){
         const t=add(new THREE.Mesh(new THREE.TorusGeometry(rr,.008,8,64),mats.steel||mats.chrome)); t.rotation.x=Math.PI/2; t.position.copy(W3(r,cu,cv,z+4));
         const d=add(new THREE.Mesh(new THREE.CircleGeometry(rr-.004,64),mats.steel||mats.chrome)); d.rotation.x=-Math.PI/2; d.position.copy(W3(r,cu,cv,z+2));
         const dr=add(new THREE.Mesh(new THREE.CircleGeometry(.03,24),mats.toe||mats.chrome)); dr.rotation.x=-Math.PI/2; dr.position.copy(W3(r,cu,cv,z+3)); }
+      if(sk.faucet==='wall'){ /* 벽수전: 벽 둥근 판 + 손잡이 + 볼 쪽으로 뻗은 토수구 */
+        const e=add(new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.012,32),mats.chrome)); e.rotation.x=Math.PI/2; e.lookAt(W3(r,fu,200,z+300)); e.rotateX(Math.PI/2); e.position.copy(W3(r,fu,6,z+300));
+        const hd=add(new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.09,16),mats.chrome)); hd.position.copy(W3(r,fu,40,z+360));
+        add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([W3(r,fu,0,z+300),W3(r,fu,R_*.8,z+300),W3(r,fu,R_,z+270)]),32,.014,12),mats.chrome)); continue; }
       const pts=sk.faucet==='goose'?[[0,0],[0,250],[30,380],[R_*.6,440],[R_,370],[R_+10,260]]:[[0,0],[0,200],[20,240],[R_*.7,250]];
       const curve=new THREE.CatmullRomCurve3(pts.map(([dv,dz])=>W3(r,fu,fv+dv,z+dz)));
       add(new THREE.Mesh(new THREE.TubeGeometry(curve,64,.013,12),mats.chrome));
@@ -224,11 +228,11 @@ KD.view3d=function(host){
     if(plain){ /* 3D 오더 (2026-12-01): 평면 · 입면도처럼 치수선 + 숫자만 깔끔하게. 장 이름은 문 앞면에 작게 */
       const nrm=r=>{ const a=W3(r,0,0,0), c=W3(r,0,1000,0); return c.sub(a).normalize(); };
       // 벽과 나란히 선 글자판 (밖을 향함). h = 글자 높이 mm, rot = 세로 글자
-      const ftext=(r,t,u,v,z,h,o={})=>{ const fs=96, c=document.createElement('canvas'), g=c.getContext('2d'), F=`${o.w||600} ${fs}px 'Malgun Gothic','Apple SD Gothic Neo',sans-serif`;
-        g.font=F; const tw=Math.ceil(g.measureText(t).width)+24; c.width=tw; c.height=Math.round(fs*1.3); g.font=F; g.textAlign='center'; g.textBaseline='middle';
-        g.lineJoin='round'; g.lineWidth=16; g.strokeStyle='rgba(255,255,255,.92)'; g.strokeText(t,tw/2,c.height/2); g.fillStyle=o.c||'#1d3a46'; g.fillText(t,tw/2,c.height/2);
-        const tex=new THREE.CanvasTexture(c); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=8; const k=h/fs/1e3;
-        const m=new THREE.Mesh(new THREE.PlaneGeometry(tw*k,c.height*k),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}));
+      const ftext=(r,t,u,v,z,h,o={})=>{ const fs=200, c=document.createElement('canvas'), g=c.getContext('2d'), F=`${(o.w||800)>=700?'bold':'600'} ${fs}px 'Segoe UI','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif`; /* 글자: 큰 캔버스 + 테두리 번짐 없음 + 톤매핑 끔 = 또렷하게 (2026-12-02) */
+        g.font=F; const tw=Math.ceil(g.measureText(t).width)+40; c.width=tw; c.height=Math.round(fs*1.3); g.font=F; g.textAlign='center'; g.textBaseline='middle';
+        g.fillStyle=o.c||'#111'; g.fillText(t,tw/2,c.height/2);
+        const tex=new THREE.CanvasTexture(c); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=renderer.capabilities.getMaxAnisotropy(); const k=h/fs/1e3;
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(tw*k,c.height*k),new THREE.MeshBasicMaterial({map:tex,transparent:true,toneMapped:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}));
         const p=W3(r,u,v,z); m.position.copy(p); m.lookAt(p.clone().add(nrm(r))); if(o.rot) m.rotateZ(o.rot); m.renderOrder=5; m.userData.txt=1; G.add(m); return m; };
       const ln=(pts)=>dimLine(pts,dimMat);
       // 벽을 따라가는 치수 줄. 'air' = 벽 앞 공중(상부 위), 'floor' = 바닥 위
@@ -268,9 +272,9 @@ KD.view3d=function(host){
         ln([W3(r,u,v,zs[0]),W3(r,u,v,zs[zs.length-1])]);
         for(const z of zs){ ln([W3(r,u+260,v,z),W3(r,u-40,v,z)]); ln([W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]); }
         let s=0; for(let i=0;i<zs.length-1;i++){ const h=zs[i+1]-zs[i], a=zs[i], door=(a===Math.round(S.toe)&&h===DH.base)||(a===Math.round(uB)&&h===DH.upper), sm=h<170, off=sm&&(s++%2)?95:0;
-          ftext(r,door?`문 ${h}`:String(h),u-48-off,v+2,(zs[i]+zs[i+1])/2,sm?55:72,door?{rot:Math.PI/2,c:'#9a3412',w:700}:{rot:Math.PI/2}); }
+          ftext(r,door?`문 ${h}`:String(h),u-48-off,v+2,(zs[i]+zs[i+1])/2,sm?66:92,door?{rot:Math.PI/2,c:'#b42318',w:800}:{rot:Math.PI/2}); }
         const u2=u-300; ln([W3(r,u2,v,0),W3(r,u2,v,S.ceil)]); for(const z of [0,S.ceil]){ ln([W3(r,u+260,v,z),W3(r,u2-40,v,z)]); ln([W3(r,u2-22,v,z-22),W3(r,u2+22,v,z+22)]); }
-        ftext(r,String(S.ceil),u2-48,v+2,S.ceil/2,72,{rot:Math.PI/2}); }
+        ftext(r,String(S.ceil),u2-55,v+2,S.ceil/2,92,{rot:Math.PI/2}); }
       // 맨 위: 현장명 + 마감 글자 (거제 2026-12-02). 마감은 색을 바꾸면 apply에서 다시 씀
       if(r0){ const a=r0.range?r0.range[0]:0, e=r0.range?r0.range[1]:r0.len, uc=(a+e)/2, site=String((job.meta&&job.meta.site)||'').trim();
         if(site) ftext(r0,site,uc,60,S.ceil+420,200,{c:'#111',w:800});

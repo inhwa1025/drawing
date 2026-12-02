@@ -155,7 +155,7 @@ KD.fromForm=function(S){
     if(p.type==='sink'){ const round=/원형/.test(app.sink||''); /* 원형볼 = 둥근 볼, 상판은 안 자르고 위에 그림 (거제 2026-12-02) */
       const L=round?Math.min(ss?ss[0]:480,p.w-120,r.ctrD-r.ledge-110):Math.min(ss?ss[0]:780,p.w-120), D=round?L:Math.min(ss?ss[1]:440,r.ctrD-r.ledge-110), c=(p.u0+p.u1)/2, v1=r.ctrD-60, v0=v1-D;
       const hole={u0:c-L/2,u1:c+L/2,v0,v1,round}, k=r.counters.find(k=>hole.u0>=k.u0&&hole.u1<=k.u1); if(k&&!round) k.holes.push(hole);
-      const fv=Math.max(30,v0-35); fx.sinks.push({run:r.id,hole,faucetU:c,faucetV:fv,reach:(v0+v1)/2-fv,faucet}); }
+      const fv=faucet==='wall'?0:Math.max(30,v0-35); fx.sinks.push({run:r.id,hole,faucetU:c,faucetV:fv,reach:(v0+v1)/2-fv,faucet}); }
   }
   const runOf=id=>runs.find(r=>r.id===id);
   if(runOf(util.gasWall)&&num(util.gasX)!=null) fx.gas={run:util.gasWall,u:num(util.gasX),z:num(util.gasZ)||1000,pipe:!!util.gasPipe};

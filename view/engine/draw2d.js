@@ -214,9 +214,10 @@ KD.draw2d=function(job,st){
       s+=`<circle cx="${g.u}" cy="${Y(g.z)}" r="46" fill="#fff" stroke="#c0392b" stroke-width="7"/><text class="lb2" x="${g.u+70}" y="${Y(g.z)+16}" style="text-anchor:start;fill:#c0392b">가스 밸브${g.pipe?' · 관은 상부장 관통':''}</text>`; }
     const wt=job.fx.water; if(wt&&wt.run===id) s+=`<circle cx="${wt.u}" cy="${Y(450)}" r="40" fill="#fff" stroke="#2f6fa3" stroke-width="6" stroke-dasharray="14 8"/><text class="lb2" x="${wt.u}" y="${Y(450)+110}" style="fill:#2f6fa3">수도 · 배수</text>`;
     for(const sk of job.fx.sinks.filter(x=>x.run===id)){ const fu=sk.faucetU, z=S.baseH;
-      if(sk.faucet==='goose') s+=`<path d="M${fu} ${Y(z)}V${Y(z+330)}A70 70 0 0 1 ${fu+140} ${Y(z+330)}V${Y(z+260)}" fill="none" stroke="#6f7477" stroke-width="26" stroke-linecap="round"/>`;
+      if(sk.faucet==='wall') s+=`<circle cx="${fu}" cy="${Y(z+300)}" r="45" fill="#c9cdcf" stroke="#6f7477" stroke-width="8"/><path d="M${fu} ${Y(z+300)}V${Y(z+420)}" stroke="#6f7477" stroke-width="18" stroke-linecap="round"/>`;
+      else if(sk.faucet==='goose') s+=`<path d="M${fu} ${Y(z)}V${Y(z+330)}A70 70 0 0 1 ${fu+140} ${Y(z+330)}V${Y(z+260)}" fill="none" stroke="#6f7477" stroke-width="26" stroke-linecap="round"/>`;
       else s+=`<path d="M${fu} ${Y(z)}V${Y(z+230)}H${fu+150}" fill="none" stroke="#6f7477" stroke-width="26" stroke-linecap="round"/>`;
-      s+=`<text class="lb2" x="${fu+200}" y="${Y(z+400)}" style="text-anchor:start">${sk.faucet==='goose'?'거위목 수전':'수전'}</text>`; }
+      s+=`<text class="lb2" x="${fu+200}" y="${Y(z+400)}" style="text-anchor:start">${sk.faucet==='goose'?'거위목 수전':sk.faucet==='wall'?'벽수전':'수전'}</text>`; }
     for(const c of r.context){ s+=R({x:c.u0,y:Y(c.z1),w:c.u1-c.u0,h:c.z1-c.z0},`fill="${c.up?up():low()}" fill-opacity=".9" stroke="#777" stroke-width="4" stroke-dasharray="26 14"`);
       if(c.ctr) s+=R({x:c.u0,y:Y(S.baseH),w:c.u1-c.u0,h:S.ctrT},`fill="url(#ctr)" stroke="#777" stroke-width="3"`);
       s+=`<text class="lb2" x="${(c.u0+c.u1)/2}" y="${Y((c.z0+c.z1)/2)}">${esc(c.label)}</text>`; }

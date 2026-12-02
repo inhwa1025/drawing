@@ -224,7 +224,7 @@ KD.ISLAND = {gap:1000, sideGap:900, bodyD:600, topT:40, stoolGap:600};
 /* 양식 선택지 → 크기 */
 KD.ISLAND_FORM = {'없음':'none','작게 (1400 × 800)':'small','기본 (1800 × 900)':'std','크게 (2400 × 1000)':'large'};
 KD.COOKTOPS = {'가스 2구':{kind:'gas',n:2},'가스 3구':{kind:'gas',n:3},'인덕션 3구':{kind:'ind',n:3},'하이브리드':{kind:'ind',n:3}};
-KD.FAUCETS = {'거위목':'goose','일반 원홀':'basic','풀다운 (샤워)':'pull'};
+KD.FAUCETS = {'거위목':'goose','일반 원홀':'basic','풀다운 (샤워)':'pull','벽수전':'wall'}; // 벽수전 = 벽에서 나옴 (거제 2026-12-02)
 
 /* 서랍 높이 비율 (위 → 아래). 실제처럼 맨 위 서랍은 얕게 (2026-11-29 피드백: 서랍 구성 디테일) */
 KD.DRAWER_RATIO = {1:[1], 2:[.5,.5], 3:[.24,.38,.38], 4:[.19,.19,.31,.31]};
@@ -410,7 +410,7 @@ KD.fromForm=function(S){
     if(p.type==='sink'){ const round=/원형/.test(app.sink||''); /* 원형볼 = 둥근 볼, 상판은 안 자르고 위에 그림 (거제 2026-12-02) */
       const L=round?Math.min(ss?ss[0]:480,p.w-120,r.ctrD-r.ledge-110):Math.min(ss?ss[0]:780,p.w-120), D=round?L:Math.min(ss?ss[1]:440,r.ctrD-r.ledge-110), c=(p.u0+p.u1)/2, v1=r.ctrD-60, v0=v1-D;
       const hole={u0:c-L/2,u1:c+L/2,v0,v1,round}, k=r.counters.find(k=>hole.u0>=k.u0&&hole.u1<=k.u1); if(k&&!round) k.holes.push(hole);
-      const fv=Math.max(30,v0-35); fx.sinks.push({run:r.id,hole,faucetU:c,faucetV:fv,reach:(v0+v1)/2-fv,faucet}); }
+      const fv=faucet==='wall'?0:Math.max(30,v0-35); fx.sinks.push({run:r.id,hole,faucetU:c,faucetV:fv,reach:(v0+v1)/2-fv,faucet}); }
   }
   const runOf=id=>runs.find(r=>r.id===id);
   if(runOf(util.gasWall)&&num(util.gasX)!=null) fx.gas={run:util.gasWall,u:num(util.gasX),z:num(util.gasZ)||1000,pipe:!!util.gasPipe};
@@ -988,6 +988,10 @@ KD.formIssues=function(S,job){
 
   // 설비
   if(!num(util.gasX)) add('check','util.gasX','가스 위치(벽 왼쪽 끝에서 mm)가 비어 있어요.','가스 표시와 쿡탑 거리 검사를 빼고 그렸어요.');
+  // 모양에 없는 벽을 고름 (거제 2026-12-02: 일자인데 수도 B벽)
+  const ids=walls.slice(0,need).map(w=>w.id);
+  for(const [k,lab] of [['gasWall','가스'],['waterWall','수도 · 배수']]) if(util[k]&&!ids.includes(util[k]))
+    add('must','util.'+k,`모양이 ${S.shape}인데 ${lab}를 ${util[k]}벽으로 골랐어요. ${ids.join(' · ')}벽 중에서 골라주세요.`,`${lab} 표시를 빼고 그렸어요.`);
   if(!util.waterWall||!num(util.waterX)) add('check','util.waterX','수도 · 배수 위치가 비어 있어요.','수도 표시를 빼고 그렸어요.');
 
   // 기본 치수
@@ -1029,7 +1033,7 @@ const OPT={
   cooktop:['가스 2구','가스 3구','인덕션 3구','하이브리드'],
   hood:['슬림후드','매립형','침니후드','아일랜드 후드'],
   sink:['사각볼','원형볼','2조볼'],
-  faucet:['거위목','일반 원홀','풀다운 (샤워)'],
+  faucet:['거위목','일반 원홀','풀다운 (샤워)','벽수전'],
   dish:['없음','빌트인 식세기','프리스탠딩 식세기'],
   extras:['정수기 (언더싱크)','음식물처리기','빌트인 오븐','빌트인 전자레인지','김치냉장고','인출식 휴지통','상부장 하부 LED','유리 장식장'],
   handle:['없음 (푸시)','J자 · 찬넬','바 손잡이'],
@@ -1094,7 +1098,7 @@ const MEMO_T=[
   {re:/양념/,t:'양념장',k:['base']},{re:/오븐/,t:'오븐장',k:['base']},{re:/서랍\s*([234])\s*단/,t:'서랍',k:['base']}];
 const MEMO_APP=[
   {re:/(사각볼|원형볼|2조볼)/,k:'app.sink',v:m=>m[1],lab:'싱크볼'},
-  {re:/(거위목|풀다운|원홀)/,k:'app.faucet',v:m=>({거위목:'거위목',풀다운:'풀다운 (샤워)',원홀:'일반 원홀'})[m[1]],lab:'수전'},
+  {re:/(거위목|풀다운|원홀|벽\s*수전)/,k:'app.faucet',v:m=>/벽/.test(m[1])?'벽수전':({거위목:'거위목',풀다운:'풀다운 (샤워)',원홀:'일반 원홀'})[m[1]],lab:'수전'},
   {re:/(인덕션|가스\s*[23]구|하이브리드)/,k:'app.cooktop',v:m=>/인덕션/.test(m[1])?'인덕션 3구':/하이브리드/.test(m[1])?'하이브리드':'가스 '+m[1].match(/[23]/)[0]+'구',lab:'쿡탑'},
   {re:/(슬림후드|매립형|침니)/,k:'app.hood',v:m=>m[1]==='침니'?'침니후드':m[1],lab:'후드'},
   ...['스톤파우더','블랙버드','밀키웨이','그레이오닉스','크리스탈베이직','이지아일랜드','아틱','스모그','스카디','콩코드'].map(n=>({re:new RegExp(n),k:'fin.ctr',v:()=>CTRS.find(c=>c.includes(n)),lab:'상판'}))];
@@ -1266,7 +1270,7 @@ function wallHTML(w,wi){
     <label class="f" for="wm${wi}"><span>이 벽 메모 — 참고용, 도면에 안 들어가요 (기둥, 콘센트, 배관 등)</span><textarea id="wm${wi}" data-k="walls.${wi}.memo" placeholder="장 종류는 위 목록에서 고르세요">${esc(w.memo)}</textarea></label><div class="mhint" id="mh-${wi}">${memoHintHTML(w.memo)}</div>
   </div>`;
 }
-const wallIds=()=>S.walls.map(w=>w.id);
+const wallIds=()=>S.walls.slice(0,Math.max(1,SHAPES[S.shape].length)).map(w=>w.id); /* 일자면 A벽만 (거제: 일자인데 수도 B벽 2026-12-02) */
 function render(){
   uid=0;
   document.getElementById('tools').innerHTML=`<button class="btn" type="button" id="ex">예시로 채워보기</button><span id="rs"><button class="btn" type="button" id="reset">새로 작성</button></span>`;
