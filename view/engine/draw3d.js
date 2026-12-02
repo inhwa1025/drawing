@@ -266,8 +266,10 @@ KD.view3d=function(host){
         const blk=r0?(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))(KD.rectW(r0,(r0.range||[0])[0]-50,(r0.range||[0,r0.len])[1]+50,-150,f0+420)):null;
         { /* 벽마다 하부 · 상부 총 길이 (2026-12-02 덕산: A 보조대 때문에 B 하부 1810 · 상부 1910처럼 다를 수 있음) */
           const lo=r.placed.filter(p=>p.layer!=='upper'&&p.type!=='gap'), hi=r.placed.filter(p=>p.layer==='upper');
-          if(lo.length){ const a=Math.min(...lo.map(p=>p.u0)), e=Math.max(...lo.map(p=>p.u1)); chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}`,c:'#111'}]]),blk); }
-          if(hi.length){ const a=Math.min(...hi.map(p=>p.u0)), e=Math.max(...hi.map(p=>p.u1)), vv=S.upD+S.door+160;
+          // A벽(기준 벽)은 코너 쪽 끝까지 잰 길이로 (덕산 업자 2026-12-02: A 하부 · 상부 둘 다 2970. 꺾인 벽은 자기 장 길이 1810 · 1910)
+          const ext=(a,e)=>{ if(r.kind==='main'){ if(job.runs.some(q=>q.kind==='right'&&q.placed.length)) e=r.len; if(job.runs.some(q=>q.kind==='left'&&q.placed.length)) a=0; } return [a,e]; };
+          if(lo.length){ const [a,e]=ext(Math.min(...lo.map(p=>p.u0)),Math.max(...lo.map(p=>p.u1))); chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}`,c:'#111'}]]),blk); }
+          if(hi.length){ const [a,e]=ext(Math.min(...hi.map(p=>p.u0)),Math.max(...hi.map(p=>p.u1))), vv=S.upD+S.door+160;
             chain(r,[a,e],vv,S.ceil+40,'air',S.upZ1,new Map([[Math.round(a)+'-'+Math.round(e),{t:`상부 ${Math.round(e-a)}`,c:'#111'}]]),null); } }
         if(!r0){ r0=r; f0=front; } }
       // 높이 (2026-12-02 거제 업자 손표시): 몸통 짜는 숫자만 — 몰딩 / 상부장 / 하부장(걸레받이 · 상판 빼고) / 걸레받이. 문 높이 · 상판 위 · 천장 전체는 안 씀
@@ -299,7 +301,7 @@ KD.view3d=function(host){
     // 3D 오더로 바뀔 때: 모든 벽 앞면이 보이게 벽 바깥 방향(법선) 평균 쪽 위에서 비스듬히. 돌아오면 원래 시점
     if(plain!==camMode){ camMode=plain;
       if(plain){ saved={p:camera.position.clone(),t:controls.target.clone()}; let nx=0,nz=0; for(const r of job.runs){ const a=W3(r,0,0,0), c=W3(r,0,1000,0); nx+=c.x-a.x; nz+=c.z-a.z; }
-        const n=Math.hypot(nx,nz)||1, d=(span*1.0+1.7)*Math.max(1,1.45/asp); controls.target.set(cx,1.2,cz); camera.position.set(cx+nx/n*d,2.6+span*.12,cz+nz/n*d); }
+        const n=Math.hypot(nx,nz)||1, d=(span*1.05+2.0)*Math.max(1,1.45/asp); controls.target.set(cx,1.15,cz); /* 왼쪽 높이 글자 · 걸레받이까지 들어오게 조금 뒤로 (2026-12-02) */ camera.position.set(cx+nx/n*d,2.6+span*.12,cz+nz/n*d); }
       else if(saved){ camera.position.copy(saved.p); controls.target.copy(saved.t); } }
   }
   function setFin(mat,carc,line,f){ mat.color.set(f.color).convertSRGBToLinear(); mat.roughness=f.rough; mat.clearcoat=f.cc; mat.clearcoatRoughness=.04; mat.needsUpdate=true;
