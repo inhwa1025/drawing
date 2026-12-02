@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<script>/* 새 버전 확인: 페이지가 브라우저 캐시(10분)에 남아 예전 엔진으로 PDF가 나오던 문제 (2026-12-02). 배포 때 202612021332를 배포 시각으로 바꾼다 */(function(){var B="202612021332";if(B.indexOf("__")===0)return;fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(!t||t===B)return;var u=new URL(location.href);if(u.searchParams.get("b")===t)return;u.searchParams.set("b",t);location.replace(u.toString());}).catch(function(){});})();</script>
+<script>/* 새 버전 확인: 페이지가 브라우저 캐시(10분)에 남아 예전 엔진으로 PDF가 나오던 문제 (2026-12-02). 배포 때 202612021542를 배포 시각으로 바꾼다 */(function(){var B="202612021542";if(B.indexOf("__")===0)return;fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(!t||t===B)return;var u=new URL(location.href);if(u.searchParams.get("b")===t)return;u.searchParams.set("b",t);location.replace(u.toString());}).catch(function(){});})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>붙박이장 시안</title>
 <meta name="robots" content="noindex">
@@ -115,19 +115,19 @@ footer{font-size:11.5px;color:var(--muted);text-align:center;padding-bottom:56px
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="engine/catalog.js?v=202612021332"></script>
-<script src="engine/convert.js?v=202612021332"></script>
-<script src="engine/pack.js?v=202612021332"></script>
-<script src="engine/doors.js?v=202612021332"></script>
-<script src="engine/wardrobe.js?v=202612021332"></script>
+<script src="engine/catalog.js?v=202612021542"></script>
+<script src="engine/convert.js?v=202612021542"></script>
+<script src="engine/pack.js?v=202612021542"></script>
+<script src="engine/doors.js?v=202612021542"></script>
+<script src="engine/wardrobe.js?v=202612021542"></script>
 <script>
 const $=id=>document.getElementById(id);
 const WR=KD.WR; let job=null, st=null, st0=null, view='3d', v3=null, src=null;
 function showEmpty(t){ $('main').hidden=true; $('empty').hidden=false; $('empty').textContent=t; }
-const TABS=[['3d','3D'],['front','정면'],['inside','내부'],['plan','평면'],['order','문짝 오더']];
+const TABS=[['3d','3D'],['o3d','3D 오더'],['order','문짝 오더']]; /* 주방 고객 링크와 같은 3개 (2026-12-02) */
 function renderTabs(){ $('tabs').innerHTML=TABS.map(([k,l])=>`<button class="tab" role="tab" type="button" data-v="${k}" aria-selected="${k===view}">${l}</button>`).join(''); }
 $('tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return; view=b.dataset.v; renderTabs(); showView(); });
-function showView(){ $('v3d').hidden=view!=='3d'; $('sheet').hidden=view==='3d'; $('sheet').classList.toggle('order',view==='order');
+function showView(){ const is3=view==='3d'||view==='o3d'; $('v3d').hidden=!is3; $('sheet').hidden=is3; if(v3&&is3) v3.setPlain(view==='o3d'); $('openBtn').hidden=view==='o3d'; $('sheet').classList.toggle('order',view==='order');
   if(view==='order'){ $('sheet').innerHTML='<div id="oui"></div><div class="obar"><span id="omsg2">고친 크기와 확인 기록은 이 주소에 같이 저장돼요. 확인한 뒤 <b>주소 복사</b>로 보내 주세요.</span><button class="btn" type="button" id="olink">주소 복사</button></div>';
     KD.orderUI($('oui'),{job,st,S:src,api:WR.api,onChange:saveHash,allowConfirm:true}); $('olink').onclick=copyLink; return; }
   if(view==='front'||view==='inside') $('sheet').innerHTML=WR.elev(job,st,view); else if(view==='plan') $('sheet').innerHTML=WR.plan(job,st); }
@@ -156,7 +156,7 @@ $('openBtn').onclick=()=>{ if(!v3) return; v3.setOpen(!v3.isOpen()); $('openBtn'
   $('sub').textContent=[job.meta.company,job.meta.date].filter(Boolean).join(' · ');
   $('main').hidden=false;
   if(new URLSearchParams(location.search).get('t')==='order') view='order';
-  try{ v3=WR.view3d($('v3d')); if(v3) v3.build(job,st); }catch(e){ $('v3d').insertAdjacentHTML('beforeend','<div class="nogl">이 기기에서 3D를 표시할 수 없어요. 정면 탭을 확인해 주세요.</div>'); console.warn(e); }
+  try{ v3=WR.view3d($('v3d')); if(v3) v3.build(job,st); }catch(e){ $('v3d').insertAdjacentHTML('beforeend','<div class="nogl">이 기기에서 3D를 표시할 수 없어요. 문짝 오더 탭을 확인해 주세요.</div>'); console.warn(e); }
   renderTabs(); renderSide(); showView();
 })();
 </script>

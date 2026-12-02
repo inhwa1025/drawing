@@ -197,48 +197,85 @@ WR.view3d=function(el){
   const cam=new T.PerspectiveCamera(40,1,10,40000), ctl=new T.OrbitControls(cam,r.domElement); ctl.enableDamping=true; ctl.maxPolarAngle=Math.PI*.49;
   scene.add(new T.HemisphereLight(0xfffaf2,0x8a7a66,.3)); const sun=new T.DirectionalLight(0xfff4e6,.85); sun.position.set(1200,5200,3800); sun.castShadow=true; scene.add(sun);
   sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-4000,right:4000,top:4000,bottom:-4000,near:100,far:14000}); sun.shadow.bias=-.0005; sun.shadow.radius=5;
-  let grp=null, doors=[], open=false, job=null;
+  let grp=null, doors=[], open=false, job=null, plain=false, lastSt=null;
   const col=h=>new T.Color(h).convertSRGBToLinear();
-  const mat=(h,o={})=>new T.MeshPhysicalMaterial({color:col(h),roughness:o.r??.7,metalness:o.m??0,clearcoat:o.cc||0,clearcoatRoughness:.05});
+  const mat=(h,o={})=>plain?new T.MeshStandardMaterial({color:col(h),roughness:1,toneMapped:false}):new T.MeshPhysicalMaterial({color:col(h),roughness:o.r??.7,metalness:o.m??0,clearcoat:o.cc||0,clearcoatRoughness:.05});
   // 원목 마루 (1200 × 200). 텍스처 한 장 = 2400 × 1200mm
   const wood=(()=>{ const c=document.createElement('canvas'); c.width=1024; c.height=512; const g=c.getContext('2d'); let s=7; const rn=()=>(s=(s*16807)%2147483647)/2147483647, ph=512/6;
     for(let i=0;i<6;i++){ const off=(i%2?.5:0)+rn()*.3; for(let k=-1;k<3;k++){ const x0=(k+off)*512, l=41+rn()*6, hue=28+rn()*4; g.fillStyle=`hsl(${hue},30%,${l}%)`; g.fillRect(x0,i*ph,512,ph);
       for(let n=0;n<26;n++){ g.strokeStyle=`hsla(${hue-4},40%,${l-10-rn()*8}%,${.15+rn()*.2})`; g.lineWidth=.6+rn()*1.4; const y=i*ph+rn()*ph; g.beginPath(); g.moveTo(x0,y); g.bezierCurveTo(x0+150,y+(rn()-.5)*8,x0+360,y+(rn()-.5)*8,x0+512,y); g.stroke(); }
       g.fillStyle='rgba(60,40,25,.35)'; g.fillRect(x0,i*ph,1.2,ph); } g.fillStyle='rgba(60,40,25,.3)'; g.fillRect(0,i*ph,1024,1.2); }
     const t=new T.CanvasTexture(c); t.encoding=T.sRGBEncoding; t.wrapS=t.wrapT=T.RepeatWrapping; t.anisotropy=8; return t; })();
-  const box=(w,h,d,m,x,y,z,g)=>{ const b=new T.Mesh(new T.BoxGeometry(w,h,d),m); b.position.set(x,y,z); b.castShadow=b.receiveShadow=true; (g||grp).add(b); return b; };
-  function build(j,st){ job=j; if(grp) scene.remove(grp); grp=new T.Group(); scene.add(grp); doors=[];
-    const F=KD.FIN[st.door], dm=mat(F.color,{r:F.rough??.5,cc:F.cc}), bm=mat(WR.BODY[st.body].color,{r:.55}), wall=mat('#efece6',{r:.95});
-    const W=j.W, H=j.H, D=j.D, z0=j.base, bh=j.bodyH, cx=W/2;
-    const fw=W+1600, fd=D+2600, ft=wood.clone(); ft.needsUpdate=true; ft.repeat.set(fw/2400,fd/1200);
-    box(fw,10,fd,new T.MeshStandardMaterial({map:ft,roughness:.45}),cx,-5,fd/2-200);
-    { const cm=mat('#f7f6f2',{r:1}); cm.emissive=new T.Color(0x8d8a86); const cl=new T.Mesh(new T.PlaneGeometry(fw,D+300),cm); cl.rotation.x=Math.PI/2; cl.position.set(cx,H+1,(D+300)/2); grp.add(cl); } // 천장 (아래에서만 보임)
-    box(W+1600,H,20,wall,cx,H/2,-10); box(20,H,D+300,wall,-10,H/2,(D+300)/2); box(20,H,D+300,wall,W+10,H/2,(D+300)/2);
-    if(j.top) box(W,j.top,D,dm,cx,H-j.top/2,D/2+10);
-    if(j.base) box(W,j.base,D-40,mat(lum(F.color)<110?'#2a2d2f':'#cfd1cf'),cx,j.base/2,(D-40)/2);
-    if(j.fl) box(j.fl,bh,D,dm,j.fl/2,z0+bh/2,D/2+10); if(j.fr) box(j.fr,bh,D,dm,W-j.fr/2,z0+bh/2,D/2+10);
+  const lineM=new T.LineBasicMaterial({color:0x333333,toneMapped:false}), dimM=new T.LineBasicMaterial({color:0x111111,toneMapped:false});
+  const box=(w,h,d,m,x,y,z,g)=>{ const nol=g==='nol'; if(nol) g=null; const b=new T.Mesh(new T.BoxGeometry(w,h,d),m); b.position.set(x,y,z); b.castShadow=b.receiveShadow=!plain; (g||grp).add(b);
+    if(plain&&!nol) b.add(new T.LineSegments(new T.EdgesGeometry(b.geometry),lineM)); return b; };
+  /* 3D 오더 글자 (주방 ftext와 같은 규칙: 테두리 · 번짐 없음, 톤매핑 끔, 굵게) — 앞면(+z)을 보는 글자판 */
+  function ftext(t,x,y,z,h,o={}){ const fs=200, F=`${(o.w||800)>=700?'bold':'600'} ${fs}px 'Segoe UI','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif`;
+    const c=document.createElement('canvas'), g=c.getContext('2d'); g.font=F; const tw=Math.ceil(g.measureText(t).width)+40; c.width=tw; c.height=Math.round(fs*1.3);
+    g.font=F; g.fillStyle=o.c||'#111'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,tw/2,c.height/2);
+    const tx=new T.CanvasTexture(c); tx.encoding=T.sRGBEncoding; tx.anisotropy=r.capabilities.getMaxAnisotropy();
+    const k=h*1.3/c.height, m=new T.Mesh(new T.PlaneGeometry(tw*k,c.height*k),new T.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,toneMapped:false}));
+    m.position.set(x,y,z); if(o.rot) m.rotation.z=o.rot; m.renderOrder=5; grp.add(m); return m; }
+  const ln=(pts,m=dimM)=>grp.add(new T.Line(new T.BufferGeometry().setFromPoints(pts.map(p=>new T.Vector3(...p))),m));
+  function build(j,st,o={}){ if(o.plain!==undefined) plain=!!o.plain; job=j; lastSt=st; if(grp) scene.remove(grp); grp=new T.Group(); scene.add(grp); doors=[];
+    r.setPixelRatio(plain?Math.min(Math.max(window.devicePixelRatio||1,2),3):Math.min(2,window.devicePixelRatio||1)); size();
+    scene.background=new T.Color(plain?0xffffff:0xe9e6e1); r.shadowMap.enabled=!plain;
+    const F=KD.FIN[st.door], dm=plain?mat('#fbfbfa'):mat(F.color,{r:F.rough??.5,cc:F.cc}), bm=plain?mat('#ececea'):mat(WR.BODY[st.body].color,{r:.55}), wall=mat(plain?'#f4f4f2':'#efece6',{r:.95});
+    const W=j.W, H=j.H, D=j.D, z0=j.base, bh=j.bodyH, cx=W/2, FR=D+20; // FR = 문 앞면
+    const fw=W+1600, fd=D+2600;
+    if(plain) box(fw,10,fd,mat('#f1f1ef'),cx,-5,fd/2-200,'nol');
+    else { const ft=wood.clone(); ft.needsUpdate=true; ft.repeat.set(fw/2400,fd/1200); box(fw,10,fd,new T.MeshStandardMaterial({map:ft,roughness:.45}),cx,-5,fd/2-200);
+      const cm=mat('#f7f6f2',{r:1}); cm.emissive=new T.Color(0x8d8a86); const cl=new T.Mesh(new T.PlaneGeometry(fw,FR),cm); cl.rotation.x=Math.PI/2; cl.position.set(cx,H+1,FR/2); grp.add(cl); } // 천장 (아래에서만 보임)
+    // 옆벽은 장 앞면까지만 (예전엔 300 더 나와서 휠라 자리에 판이 튀어나온 것처럼 보였음, 덕산 안방 2026-12-02)
+    box(W+1600,H,20,wall,cx,H/2,-10,plain?'nol':undefined); if(!plain){ box(20,H,FR,wall,-10,H/2,FR/2); box(20,H,FR,wall,W+10,H/2,FR/2); }
+    // 몰딩 · 휠라는 문 앞면과 같은 면 (마감판)
+    if(j.top) box(W,j.top,FR-10,dm,cx,H-j.top/2,(FR+10)/2);
+    if(j.base) box(W,j.base,D-40,plain?mat('#d9d9d6'):mat(lum(F.color)<110?'#2a2d2f':'#cfd1cf'),cx,j.base/2,(D-40)/2);
+    if(j.fl) box(j.fl,bh,FR-10,dm,j.fl/2,z0+bh/2,(FR+10)/2); if(j.fr) box(j.fr,bh,FR-10,dm,W-j.fr/2,z0+bh/2,(FR+10)/2);
     const T18=18, inner=D-20;
     for(const u of j.units){ const ux=(u.x0+u.x1)/2;
       box(u.w,bh,T18,bm,ux,z0+bh/2,T18/2); box(T18,bh,inner,bm,u.x0+T18/2,z0+bh/2,inner/2); box(T18,bh,inner,bm,u.x1-T18/2,z0+bh/2,inner/2);
       box(u.w,T18,inner,bm,ux,z0+T18/2,inner/2); box(u.w,T18,inner,bm,ux,z0+bh-T18/2,inner/2);
-      for(const p of WR.INNER[u.inner](bh)){
+      if(!plain) for(const p of WR.INNER[u.inner](bh)){
         if(p.k==='shelf') box(u.w-2*T18,T18,inner-20,bm,ux,z0+p.z,inner/2);
         if(p.k==='rod'){ const c=new T.Mesh(new T.CylinderGeometry(12,12,u.w-2*T18,16),mat('#b9bec1',{r:.3,m:.8})); c.rotation.z=Math.PI/2; c.position.set(ux,z0+p.z,inner/2); grp.add(c); }
         if(p.k==='drawer') box(u.w-44,p.z1-p.z0-6,20,dm,ux,z0+(p.z0+p.z1)/2,inner-10); }
     }
     for(const d of WR.doors(j)){ const w=d.x1-d.x0-4, L=d.hinge==='좌', piv=new T.Group(); piv.position.set(L?d.x0+2:d.x1-2,0,D+10); grp.add(piv);
       const b=box(w,bh+31,20,dm,(L?1:-1)*w/2,z0+bh/2,0,piv);
-      if(st.handle!=='none'){ const hb=new T.Mesh(new T.BoxGeometry(st.handle==='bar'?16:10,st.handle==='bar'?360:520,st.handle==='bar'?30:12),mat(st.handle==='bar'?'#9ea4a7':'#3b4043',{r:.35,m:st.handle==='bar'?.7:0})); hb.position.set((L?1:-1)*(w-30),z0+1050-bh/2,st.handle==='bar'?28:12); b.add(hb); }
+      if(!plain&&st.handle!=='none'){ const hb=new T.Mesh(new T.BoxGeometry(st.handle==='bar'?16:10,st.handle==='bar'?360:520,st.handle==='bar'?30:12),mat(st.handle==='bar'?'#9ea4a7':'#3b4043',{r:.35,m:st.handle==='bar'?.7:0})); hb.position.set((L?1:-1)*(w-30),z0+1050-bh/2,st.handle==='bar'?28:12); b.add(hb); }
       piv.userData.L=L; doors.push(piv); }
-    setOpen(open); fit();
+    if(plain) labels(j,st,FR+30);
+    setOpen(plain?false:open); fit();
   }
+  /* 3D 오더 (주방과 같은 규칙, 2026-12-02): 칸마다 폭 크게 · 휠라 폭 · 위에 칸 치수선 + 전체 폭 · 왼쪽에 몰딩 / 몸통 / 걸레받이 · 맨 위 현장명 + 마감 */
+  function labels(j,st,z){ const W=j.W, H=j.H, z0=j.base, bh=j.bodyH, nw=t=>String(t).length*.62;
+    for(const u of j.units){ const h=Math.max(90,Math.min(260,(u.w-120)/nw(u.w),bh/6)); ftext(String(u.w),(u.x0+u.x1)/2,z0+bh*.56,z,h);
+      ftext(u.inner,(u.x0+u.x1)/2,z0+bh*.56-h*1.1,z,Math.min(70,h*.35),{c:'#555',w:600}); }
+    for(const [w,x] of [[j.fl,j.fl/2],[j.fr,W-j.fr/2]]) if(w) ftext(`휠라 ${w}`,x,z0+bh/2,z,Math.min(72,w*.65),{rot:Math.PI/2});
+    // 위: 칸 치수선 + 전체 폭
+    const xs=[0]; if(j.fl) xs.push(j.fl); for(const u of j.units) xs.push(u.x1); if(j.fr) xs.push(W); const ys=H+140, yt=H+400;
+    ln([[0,ys,z],[W,ys,z]]); for(const x of xs){ ln([[x,ys-40,z],[x,ys+60,z]]); ln([[x-18,ys-18,z],[x+18,ys+18,z]]); }
+    for(let i=0;i<xs.length-1;i++){ const w=Math.round(xs[i+1]-xs[i]); if(w>=60) ftext(String(w),(xs[i]+xs[i+1])/2,ys+75,z,w<200?70:95,{c:'#333'}); }
+    ln([[0,yt,z],[W,yt,z]]); for(const x of [0,W]){ ln([[x,yt-40,z],[x,ys,z]]); ln([[x-18,yt-18,z],[x+18,yt+18,z]]); }
+    ftext(`전체 폭 ${Math.round(W)}`,W/2,yt+80,z,110);
+    // 왼쪽: 높이 (몸통 짜는 숫자)
+    const x=-260, segs=[[0,z0,'걸레받이'],[z0,z0+bh,'몸통'],[H-j.top,H,'몰딩']].filter(([a,b])=>b-a>1);
+    for(const [a,b,name] of segs){ const hh=Math.round(b-a), t=`${name} ${hh}`; ln([[x,a,z],[x,b,z]]); for(const y of [a,b]){ ln([[x-40,y,z],[x+220,y,z]]); ln([[x-18,y-18,z],[x+18,y+18,z]]); }
+      if(hh<250) ftext(t,x-60-t.length*38,(a+b)/2,z,78); else ftext(t,x-70,(a+b)/2,z,95,{rot:Math.PI/2}); }
+    ln([[x-260,0,z],[x-260,H,z]]); for(const y of [0,H]) ln([[x-300,y,z],[x-220,y,z]]); ftext(`전체 높이 ${Math.round(H)}`,x-330,H/2,z,80,{rot:Math.PI/2,c:'#333'});
+    // 맨 위: 현장명 · 마감
+    ftext([j.meta.site,j.meta.room].filter(Boolean).join(' · '),W/2,H+820,z,170,{w:800});
+    ftext(`문 ${KD.FIN[st.door].name}  ·  속장 ${WR.BODY[st.body].name.replace(' (속장)','')}`,W/2,H+640,z,90,{c:'#1d3a46',w:700}); }
   function setOpen(v){ open=v; for(const p of doors) p.rotation.y=v?(p.userData.L?-1:1)*Math.PI*.58:0; }
-  function fit(){ if(!job) return; const W=job.W, H=job.H; ctl.target.set(W/2,H*.48,job.D/2); const asp=cam.aspect||1.4, dist=Math.max(W/asp,H)*1.25+2600;
+  function fit(){ if(!job) return; const W=job.W, H=job.H, asp=cam.aspect||1.4;
+    if(plain){ const w2=W+1500, h2=H+1500; ctl.target.set(W/2-250,H*.5+420,job.D/2); const dist=Math.max(w2/asp,h2)*1.12+900; cam.position.set(W/2-250+W*.12,H*.62+420,job.D+dist); ctl.update(); return; }
+    ctl.target.set(W/2,H*.48,job.D/2); const dist=Math.max(W/asp,H)*1.25+2600;
     cam.position.set(W/2+W*.28,H*.62,job.D+dist); ctl.update(); }
   function size(){ const w=el.clientWidth||800, h=el.clientHeight||500; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }
   new ResizeObserver(()=>{ size(); }).observe(el); size();
   (function loop(){ requestAnimationFrame(loop); ctl.update(); r.render(scene,cam); })();
-  return {build, setOpen, isOpen:()=>open, resetView:fit,
+  return {build, setOpen, isOpen:()=>open, resetView:fit, isPlain:()=>plain, setPlain(p){ if(!!p===plain) return; plain=!!p; if(job) build(job,lastSt); },
     capture(w,h){ const pw=el.clientWidth, ph=el.clientHeight; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); r.render(scene,cam);
       const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(r.domElement,0,0,w,h); r.setSize(pw,ph,false); cam.aspect=pw/ph; cam.updateProjectionMatrix(); return c; }};
 };
@@ -332,8 +369,11 @@ function cover(job,st,v3,W){ const k=W/2400, c=document.createElement('canvas');
   [['문 색',KD.FIN[st.door].name,KD.FIN[st.door].color],['속장',WR.BODY[st.body].name.replace(' (속장)',''),WR.BODY[st.body].color]].forEach(([a,b,col],i)=>{ const x=90+i*1110, y=1720;
     g.fillStyle=col; g.fillRect(x,y,120,120); g.strokeStyle='#8a9296'; g.lineWidth=3; g.strokeRect(x,y,120,120); g.fillStyle='#6a7478'; g.font=`500 38px ${F}`; g.fillText(a,x+150,y+45); g.fillStyle='#1b2427'; g.font=`600 52px ${F}`; g.fillText(b,x+150,y+108); });
   return c; }
+/* 고객 링크 탭과 같은 3장: 실사 3D 표지 · 3D 오더 · 문짝 오더 (주방 2026-12-02와 같게. 정면 · 내부 · 평면은 생성기 화면에만) */WR.packPages=async function(job,st,v3,W){ if(document.fonts&&document.fonts.ready) await document.fonts.ready; const S2C=KD.svgToCanvas;  const pl=v3&&v3.isPlain&&v3.isPlain(); if(pl) v3.build(job,st,{plain:false}); const out=[];  try{ out.push(cover(job,st,v3,W)); if(v3){ v3.build(job,st,{plain:true}); const H=Math.round(W*.62), c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(v3.capture(W,H),0,0); out.push(c); } }  finally{ if(v3) v3.build(job,st,{plain:pl}); }  if(st.order!==false&&job.units.length) out.push(await S2C(WR.orderPage(job,st,WR.order(job,st),{}),W)); return out; };
 WR.packPages=async function(job,st,v3,W){ if(document.fonts&&document.fonts.ready) await document.fonts.ready; const S2C=KD.svgToCanvas;
-  const out=[cover(job,st,v3,W), await S2C(WR.elev(job,st,'front'),W), await S2C(WR.elev(job,st,'inside'),W), await S2C(WR.plan(job,st),W)];
+  const pl=v3&&v3.isPlain&&v3.isPlain(); if(pl) v3.build(job,st,{plain:false}); const out=[];
+  try{ out.push(cover(job,st,v3,W)); if(v3){ v3.build(job,st,{plain:true}); const H=Math.round(W*.62), c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(v3.capture(W,H),0,0); out.push(c); } }
+  finally{ if(v3) v3.build(job,st,{plain:pl}); }
   if(st.order!==false&&job.units.length) out.push(await S2C(WR.orderPage(job,st,WR.order(job,st),{}),W)); return out; };
 WR.packFile=async function(job,st,v3,kind){ const pg=await WR.packPages(job,st,v3,kind==='pdf'?2400:1440), base=KD.fileBase(job);
   if(kind==='pdf'){ if(!window.jspdf) throw new Error('PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); const PW=842; let pdf=null;
