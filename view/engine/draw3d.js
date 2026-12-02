@@ -79,6 +79,7 @@ KD.view3d=function(host){
 
   function build(job,st,opt){ dirty=true; renderer.shadowMap.needsUpdate=true;
     if(opt&&'plain' in opt) plain=!!opt.plain;
+    renderer.setPixelRatio(plain?Math.min(Math.max(devicePixelRatio,2),3):Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.5:2)); /* 3D 오더는 멈춘 그림이라 고해상도로 (화질 지적 2026-12-02) */
     const mats=plain?PL:MATS;
     finLbl=null; for(const c of [...G.children]){ G.remove(c); c.geometry&&c.geometry.dispose(); if(c.userData.txt){ c.material.map.dispose(); c.material.dispose(); } }
     ctrMeshes=[]; const S=job.STD, F=KD.FIXED;

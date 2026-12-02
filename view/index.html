@@ -114,14 +114,14 @@ footer{font-size:11.5px;color:var(--muted);text-align:center;padding-bottom:56px
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="engine/catalog.js?v=202612021105"></script>
-<script src="engine/convert.js?v=202612021105"></script>
-<script src="engine/issues.js?v=202612021105"></script>
-<script src="engine/geometry.js?v=202612021105"></script>
-<script src="engine/draw2d.js?v=202612021105"></script>
-<script src="engine/draw3d.js?v=202612021105"></script>
-<script src="engine/pack.js?v=202612021105"></script>
-<script src="engine/doors.js?v=202612021105"></script>
+<script src="engine/catalog.js?v=202612021111"></script>
+<script src="engine/convert.js?v=202612021111"></script>
+<script src="engine/issues.js?v=202612021111"></script>
+<script src="engine/geometry.js?v=202612021111"></script>
+<script src="engine/draw2d.js?v=202612021111"></script>
+<script src="engine/draw3d.js?v=202612021111"></script>
+<script src="engine/pack.js?v=202612021111"></script>
+<script src="engine/doors.js?v=202612021111"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -130,7 +130,7 @@ let job=null, st=null, st0=null, view='3d', v3=null, src=null, oui=null;
 function showEmpty(t){ $('main').hidden=true; $('empty').hidden=false; $('empty').textContent=t; }
 
 function renderTabs(){
-  // 2026-12-01: 고객(업자)에게는 3D · 3D 오더(치수) · 문짝 오더만. 평면도 · 입면도는 PDF와 생성기에 있음
+  // 2026-12-01: 고객(업자)에게는 3D · 3D 오더(치수) · 문짝 오더만. 평면도 · 입면도는 생성기에만 (PDF도 3D · 3D 오더 · 문짝 오더 3장, 2026-12-02)
   const tabs=[['3d','3D'],['o3d','3D 오더'],...(KD.doorOrder?[['order','문짝 오더']]:[])];
   $('tabs').innerHTML=tabs.map(([k,l])=>`<button class="tab" role="tab" type="button" data-v="${k}" aria-selected="${k===view}">${l}</button>`).join('');
 }

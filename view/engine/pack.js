@@ -30,18 +30,22 @@ function cover(job,st,v3,W){
     if(col==='stone') g.drawImage(KD.stone(sp).canvas,0,0,200,200,x,y,130,130); else if(col){ g.fillStyle=col; g.fillRect(x,y,130,130); }
     if(col){ g.strokeStyle='#8a9296'; g.lineWidth=3; g.strokeRect(x,y,130,130); }
     const tx=col?x+165:x; g.fillStyle='#6a7478'; g.font=`500 38px ${F}`; g.fillText(key,tx,y+48); g.fillStyle='#1b2427'; g.font=`600 52px ${F}`; g.fillText(v,tx,y+115); });
-  g.fillStyle='#8a9296'; g.font=`500 34px ${F}`; g.fillText('실제 색과 결은 샘플로 확인해 주세요. 치수는 다음 쪽 도면을 기준으로 합니다.',90,head+imgH+foot-40);
+  g.fillStyle='#8a9296'; g.font=`500 34px ${F}`; g.fillText('실제 색과 결은 샘플로 확인해 주세요. 치수는 다음 쪽 3D 오더 · 문짝 오더를 기준으로 합니다.',90,head+imgH+foot-40);
   return c;
 }
 
-/* 3D 시안, 평면도, 면마다 입면도, 문짝 오더 → canvas 배열 */
+/* 3D 시안, 3D 오더, 문짝 오더 → canvas 배열 */
 KD.packPages=async function(job,st,v3,W){
   if(document.fonts&&document.fonts.ready) await document.fonts.ready;
   // 3D 오더 화면에서 저장해도 표지는 실사 3D로
   const pl=v3&&v3.isPlain&&v3.isPlain(); if(pl) v3.build(job,st,{plain:false});
   let cv; try{ cv=cover(job,st,v3,W); } finally{ if(pl) v3.build(job,st,{plain:true}); }
-  const d=KD.draw2d(job,st), out=[cv, await svgToCanvas(d.plan(),W)];
-  out.push(await svgToCanvas(d.elev(),W)); // 모든 면 입면도를 한 장에
+  const out=[cv];
+  // 2쪽: 3D 오더 (고객 링크 탭과 같은 3장 구성: 3D · 3D 오더 · 문짝 오더. 평면 · 입면도는 뺌 2026-12-02)
+  if(v3){ if(!pl) v3.build(job,st,{plain:true});
+    try{ const H=Math.round(W*.6), c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+      g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(v3.capture(W,H),0,0); out.push(c); }
+    finally{ if(!pl) v3.build(job,st,{plain:false}); } }
   // 문짝 오더 한 장 (고친 문이 있으면 고친 크기). 업체가 그대로 문짝을 주문할 수 있게
   if(KD.doorOrder&&st.order!==false){ const o=KD.doorOrder(job,st); if(o.rows.length) out.push(await svgToCanvas(KD.orderPages(job,st,o,{})[0],W)); }
   return out;
