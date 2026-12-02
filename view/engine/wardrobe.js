@@ -294,6 +294,10 @@ WR.view3d=function(el){
       // 구역 높이: 칸 오른쪽 안에 세로 치수선 (몸통 짜는 숫자)
       if(u.secs&&!j.lift){ const xd=u.x1-70; /* 신발장은 구역 높이(빨강) 안 씀 */ for(const s of u.secs){ ln([[xd,z0+s.z0,zi],[xd,z0+s.z1,zi]]); for(const y of [s.z0,s.z1]) ln([[xd-30,z0+y,zi],[xd+30,z0+y,zi]]);
           ftext(`높이 ${Math.round(s.h)}`,xd-48,z0+(s.z0+s.z1)/2,zi,Math.min(80,s.h*.22),{rot:Math.PI/2,c:'#b42318'}); } }
+      // 신발장: 칸막이로 나뉜 칸 높이(1000 · 1000)를 검정으로. 서랍처럼 300 미만 조각은 합쳐서 (2026-12-02)
+      if(j.lift){ const xd=u.x1-60, zs=[0,...WR.parts(u,bh).filter(p=>p.k==='shelf'&&p.z>=300&&bh-p.z>=300).map(p=>p.z).sort((a,b)=>a-b),bh].filter((v,k,a)=>!k||v-a[k-1]>1);
+        ln([[xd,z0,zi],[xd,z0+bh,zi]]); for(const y of zs) ln([[xd-30,z0+y,zi],[xd+30,z0+y,zi]]);
+        for(let k=1;k<zs.length;k++){ const a=zs[k-1], b=zs[k]; ftext(String(Math.round(b-a)),xd-50,z0+(a+b)/2,zi,Math.min(85,(b-a)*.2),{rot:Math.PI/2,c:'#111'}); } }
       else if(!j.lift) ftext(u.inner,cxu,z0+(big.z0+big.z1)/2-h*1.1,zi,Math.min(70,h*.35),{c:'#555',w:600});
       for(const p of WR.parts(u,bh)){ if(p.k==='drawer') ftext(`서랍 ${Math.round(p.h||p.z1-p.z0)}`,cxu,z0+(p.z0+p.z1)/2,j.D+8,Math.min(60,(p.z1-p.z0)*.4),{c:'#111'});
         if(p.k==='rod') ftext('옷봉',cxu,z0+p.z-90,zi,70,{c:'#111'}); } }
