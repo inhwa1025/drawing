@@ -20,6 +20,22 @@ WR.INNER={
   '빈칸 (메모 참고)': ()=>[]
 };
 WR.INNER_LIST=Object.keys(WR.INNER);
+/* 칸 나누기 (2026-12-02 덕산 안방 업자 스케치): 칸마다 위에서부터 구역 [{h, rod:'있음', sh:선반 수, dn:서랍 수, dh:서랍 높이}].
+ * 높이를 비운 구역은 남는 높이를 나눠 가진다. 구역이 있으면 '내부 구성' 대신 이걸로 그린다 (예전 데이터는 그대로 INNER) */
+WR.ROD=['없음','있음'];
+WR.secs=function(u,bh){ const L=(u.sec||[]).filter(s=>s&&(num(s.h)||s.rod==='있음'||num(s.dn)||num(s.sh)||num(s.dh))); if(!L.length) return null;
+  const fixed=L.reduce((a,s)=>a+(num(s.h)||0),0), blanks=L.filter(s=>!num(s.h)).length, rest=Math.max(0,bh-fixed);
+  let top=bh; return L.map(s=>{ const h=num(s.h)||(blanks?Math.round(rest/blanks):0), z1=top, z0=top-h; top=z0;
+    return {z0,z1,h,rod:s.rod==='있음',sh:num(s.sh)||0,dn:num(s.dn)||0,dh:num(s.dh)||0,auto:!num(s.h)}; }); };
+WR.secText=s=>[`${Math.round(s.h)}`,s.rod&&'봉',s.sh&&`선반 ${s.sh}`,s.dn&&`서랍 ${s.dn}${s.dh?`×${s.dh}`:''}`].filter(Boolean).join(' ');
+/* 칸 안 부품: 구역 나눔판(shelf) · 봉(rod) · 서랍(drawer) · 선반(shelf). z = 몸통 바닥에서 */
+WR.parts=function(u,bh){ const S=u.secs; if(!S) return WR.INNER[u.inner](bh); const out=[];
+  S.forEach((s,i)=>{ if(i>0) out.push({k:'shelf',z:s.z1,div:1});
+    let lo=s.z0; if(s.dn){ const dh=s.dh||Math.max(150,Math.min(250,Math.floor((s.h-(s.rod?900:0))/s.dn)));
+      for(let k=0;k<s.dn;k++) out.push({k:'drawer',z0:lo+k*dh+(k?3:0),z1:lo+(k+1)*dh-2,h:dh}); lo+=s.dn*dh; if(lo<s.z1-40) out.push({k:'shelf',z:lo+9}); }
+    let hi=s.z1; if(s.rod){ out.push({k:'rod',z:s.z1-60}); hi=s.z1; }
+    if(s.sh){ const a=lo, b=s.rod?Math.max(lo,s.z1-1000):hi; for(let k=1;k<=s.sh;k++) out.push({k:'shelf',z:Math.round(a+(b-a)*k/(s.sh+1))}); } });
+  return out; };
 WR.BODY={white:{name:'백색 (속장)',color:'#f1f0eb'},gray:{name:'그레이 (속장)',color:'#b9bcbd'},oak:{name:'오크 (속장)',color:'#cfae84'}};
 WR.BODY_FORM={'백색':'white','그레이':'gray','오크':'oak'};
 
@@ -34,11 +50,11 @@ WR.fromForm=function(S){
   const W=[], D=WR.DEF;
   const H=num(S.H)||D.H, top=num(S.top)??D.top, base=num(S.base)??D.base, dep=num(S.D)||D.D, fl=num(S.fl)||0, fr=num(S.fr)||0;
   if(!num(S.H)) W.push(`전체 높이가 없어 ${D.H}으로 그렸어요.`);
-  const units=[]; let x=fl;
+  const units=[]; let x=fl; const bh0=H-top-base;
   (S.units||[]).filter(u=>num(u.w)).forEach((u,i)=>{ const w=num(u.w), d=WR.DOORS.includes(u.doors)?u.doors:(w>=700?'문 2짝':'문 1짝');
-    const n=d==='문 2짝'?2:d==='문 1짝'?1:0, inner=WR.INNER[u.in]?u.in:'긴 옷 (봉 1개)';
-    if(!WR.INNER[u.in]) W.push(`${i+1}번 칸(${w}) 내부 구성이 없어 '긴 옷'으로 그렸어요.`);
-    units.push({idx:i+1,w,x0:x,x1:x+w,n,doors:d,hinge:u.h==='R'?'R':'L',inner}); x+=w; });
+    const n=d==='문 2짝'?2:d==='문 1짝'?1:0, inner=WR.INNER[u.in]?u.in:'긴 옷 (봉 1개)', secs=WR.secs(u,bh0);
+    if(!WR.INNER[u.in]&&!secs) W.push(`${i+1}번 칸(${w}) 내부 구성이 없어 '긴 옷'으로 그렸어요.`);
+    units.push({idx:i+1,w,x0:x,x1:x+w,n,doors:d,hinge:u.h==='R'?'R':'L',inner,secs,label:secs?secs.map(WR.secText).join(' / '):inner}); x+=w; });
   const sum=x+fr, Wt=num(S.W)||sum;
   if(!num(S.W)&&sum) W.push(`전체 폭이 없어 칸 합계 ${sum}으로 그렸어요.`);
   const job={kind:'wardrobe',meta:{site:S.site||'현장 미입력',company:S.company||'',date:S.date||'',room:S.room||''},
@@ -73,7 +89,11 @@ WR.issues=function(S,job){
   if(!us.some(u=>num(u.w))) add('must','units.0.w','칸이 하나도 없어요. 왼쪽부터 칸 폭을 적어주세요.','장 없이 벽만 그렸어요.');
   us.forEach((u,i)=>{ const w=num(u.w);
     if(w&&w<150) add('must',`units.${i}.w`,`${i+1}번 칸 폭 ${w} — mm 맞나요? (예: 107cm → 1070)`,`${w}mm로 그렸어요.`);
-    if(w&&!u.in) add('must',`units.${i}.in`,`${i+1}번 칸(${w}) 내부 구성을 안 골랐어요 (긴 옷 / 2단 / 선반 …).`,`'긴 옷 (봉 1개)'로 그렸어요.`);
+    const hasSec=(u.sec||[]).some(s=>s&&(num(s.h)||s.rod==='있음'||num(s.dn)||num(s.sh)));
+    if(w&&hasSec){ const bh=(num(S.H)||D.H)-(num(S.top)??D.top)-(num(S.base)??D.base), L=u.sec.filter(s=>s&&(num(s.h)||s.rod==='있음'||num(s.dn)||num(s.sh))), fx=L.reduce((a,s)=>a+(num(s.h)||0),0), bl=L.some(s=>!num(s.h));
+      if(bl?fx>=bh:fx!==bh) add('must',`units.${i}.sec`,`${i+1}번 칸 나누기 높이 합계 ${fx} / 몸통 ${bh} → ${bh>fx?(bh-fx)+' 남음':(fx-bh)+' 넘침'}. 마지막 칸 높이를 비우면 남는 만큼 자동이에요.`,'적은 높이대로 그렸어요.');
+      for(const s of L) if(num(s.dn)&&num(s.dh)&&num(s.h)&&num(s.dn)*num(s.dh)>num(s.h)) add('must',`units.${i}.sec`,`${i+1}번 칸 서랍 ${num(s.dn)}×${num(s.dh)}가 구역 높이 ${num(s.h)}보다 커요.`,'적은 대로 그렸어요.'); }
+    if(w&&!u.in&&!hasSec) add('must',`units.${i}.in`,`${i+1}번 칸(${w}) 내부 구성을 안 골랐어요 (긴 옷 / 2단 / 선반 …).`,`'긴 옷 (봉 1개)'로 그렸어요.`);
     if(w&&u.doors==='문 1짝'&&w>650) add('check',`units.${i}.doors`,`${i+1}번 칸 ${w}에 문 1짝이면 문 폭이 ${w-4}로 넓어요. 2짝 아닌가요?`,'적은 대로 그렸어요.');
     if(!w&&(u.in||u.doors)) add('must',`units.${i}.w`,`${i+1}번 칸 폭이 비어 있어요.`,'그 칸은 빠지고 그렸어요.'); });
   if(job&&num(S.W)&&job.sum&&job.sum!==num(S.W)){ const d=num(S.W)-job.sum;
@@ -84,7 +104,7 @@ WR.issues=function(S,job){
   else if(!Object.values(KD.FIN).some(x=>x.name===f.door)) add('check','fin.etc',`문 색 '${f.door}'은 도면 색 목록에 없어요.`,'백색 유광으로 그렸어요.');
   if(!f.body) add('check','fin.body','속장(몸통 안쪽) 색을 안 골랐어요.','백색으로 그렸어요.');
   const memo=[S.memo,...us.map(u=>u.memo)].filter(Boolean).join(' ');
-  if(/서랍|선반|봉|옷걸이|2단/.test(memo)&&us.every(u=>!u.in||u.in==='빈칸 (메모 참고)')) add('must','units.0.in','메모에 내부 구성(서랍 · 선반 · 봉)이 적혀 있어요. 메모는 도면에 안 들어가니 칸마다 내부 구성을 골라주세요.','메모는 무시하고 그렸어요.');
+  if(/서랍|선반|봉|옷걸이|2단/.test(memo)&&us.every(u=>(!u.in||u.in==='빈칸 (메모 참고)')&&!(u.sec||[]).length)) add('must','units.0.in','메모에 내부 구성(서랍 · 선반 · 봉)이 적혀 있어요. 메모는 도면에 안 들어가니 칸마다 내부 구성을 골라주세요.','메모는 무시하고 그렸어요.');
   return out;
 };
 
@@ -132,15 +152,15 @@ WR.elev=function(job,st,view){
   for(const u of job.units){
     s+=`<rect x="${u.x0}" y="${Y(z1)}" width="${u.w}" height="${job.bodyH}" fill="${body.color}" stroke="${INK}" stroke-width="4"/>`;
     if(view==='inside'||!u.n){ // 내부
-      for(const p of WR.INNER[u.inner](job.bodyH)){
+      for(const p of WR.parts(u,job.bodyH)){
         if(p.k==='shelf') s+=`<rect x="${u.x0+18}" y="${Y(z0+p.z)-9}" width="${u.w-36}" height="18" fill="${body.color}" stroke="${INK}" stroke-width="3"/>`;
         if(p.k==='rod'){ s+=`<line x1="${u.x0+40}" y1="${Y(z0+p.z)}" x2="${u.x1-40}" y2="${Y(z0+p.z)}" stroke="#7d8488" stroke-width="10" stroke-linecap="round"/>`;
           // 옷걸이 실루엣
-          const hang=Math.min(900,p.z-(WR.INNER[u.inner](job.bodyH).filter(q=>q.k!=='rod'&&(q.z??q.z1)<p.z).reduce((a,q)=>Math.max(a,q.z??q.z1),0))-80);
+          const hang=Math.min(900,p.z-(WR.parts(u,job.bodyH).filter(q=>q.k!=='rod'&&(q.z??q.z1)<p.z).reduce((a,q)=>Math.max(a,q.z??q.z1),0))-80);
           for(let x=u.x0+90;x<u.x1-60;x+=110) s+=`<path d="M${x} ${Y(z0+p.z)} l-40 60 v${Math.max(100,hang-60)} h80 v-${Math.max(100,hang-60)} z" fill="none" stroke="#b5bbbe" stroke-width="2"/>`; }
         if(p.k==='drawer'){ s+=`<rect x="${u.x0+22}" y="${Y(z0+p.z1)}" width="${u.w-44}" height="${p.z1-p.z0}" fill="${door.color}" stroke="${INK}" stroke-width="3"/><line x1="${u.x0+u.w/2-80}" y1="${Y(z0+p.z1)+30}" x2="${u.x0+u.w/2+80}" y2="${Y(z0+p.z1)+30}" stroke="${seam}" stroke-width="6"/>`; }
       }
-      s+=`<text class="wts" x="${(u.x0+u.x1)/2}" y="${Y(z1)+90}" text-anchor="middle">${esc(u.inner)}</text>`;
+      s+=`<text class="wts" x="${(u.x0+u.x1)/2}" y="${Y(z1)+90}" text-anchor="middle">${esc(u.label)}</text>`;
     }
     if(view==='front'&&u.n){ for(const d of drs.filter(d=>d.unit===u.idx)){
       const a=d.x0+2, b=d.x1-2; s+=`<rect x="${a}" y="${Y(z1)-17}" width="${b-a}" height="${job.bodyH+35-4}" fill="${door.color}" stroke="${seam}" stroke-width="4"/>`;
@@ -173,7 +193,7 @@ WR.plan=function(job,st){
   for(const d of WR.doors(job)){ const L=d.hinge==='좌', hx=L?d.x0:d.x1, r=d.x1-d.x0;
     s+=`<rect x="${d.x0+2}" y="${D}" width="${r-4}" height="20" fill="${door.color}" stroke="${INK}" stroke-width="3"/>`;
     s+=`<path d="M${hx} ${D+20} L${hx} ${D+20+r} A${r} ${r} 0 0 ${L?0:1} ${L?hx+r:hx-r} ${D+20}" fill="none" stroke="#9aa2a5" stroke-width="3" stroke-dasharray="14 10"/>`; }
-  for(const u of job.units) s+=`<text class="wts" x="${(u.x0+u.x1)/2}" y="${D/2+14}" text-anchor="middle">${u.idx}번 · ${esc(u.inner.replace(/ \(.*\)/,''))}</text>`;
+  for(const u of job.units) s+=`<text class="wts" x="${(u.x0+u.x1)/2}" y="${D/2+14}" text-anchor="middle">${u.idx}번 · ${esc(u.secs?'칸 나눔':u.inner.replace(/ \(.*\)/,''))}</text>`;
   const xs=[0]; if(job.fl) xs.push(job.fl); for(const u of job.units) xs.push(u.x1); if(job.fr) xs.push(job.sum); if(job.sum!==job.W) xs.push(job.W);
   s+=dimH(xs,-260,-150)+dimH([0,job.W],-420,-260);
   const Y=z=>z; s+=dimV([0,D],-330,-200,z=>z);
@@ -197,7 +217,7 @@ WR.view3d=function(el){
   const cam=new T.PerspectiveCamera(40,1,10,40000), ctl=new T.OrbitControls(cam,r.domElement); ctl.enableDamping=true; ctl.maxPolarAngle=Math.PI*.49;
   scene.add(new T.HemisphereLight(0xfffaf2,0x8a7a66,.3)); const sun=new T.DirectionalLight(0xfff4e6,.85); sun.position.set(1200,5200,3800); sun.castShadow=true; scene.add(sun);
   sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-4000,right:4000,top:4000,bottom:-4000,near:100,far:14000}); sun.shadow.bias=-.0005; sun.shadow.radius=5;
-  let grp=null, doors=[], open=false, job=null, plain=false, lastSt=null, gapBack=null;
+  let grp=null, doors=[], open=true, job=null, plain=false, lastSt=null, gapBack=null;
   const seamM=new T.LineBasicMaterial({color:0x1a1a1a,transparent:true,opacity:.8});
   const col=h=>new T.Color(h).convertSRGBToLinear();
   const mat=(h,o={})=>plain?new T.MeshStandardMaterial({color:col(h),roughness:1,toneMapped:false}):new T.MeshPhysicalMaterial({color:col(h),roughness:o.r??.7,metalness:o.m??0,clearcoat:o.cc||0,clearcoatRoughness:.05});
@@ -223,6 +243,7 @@ WR.view3d=function(el){
     scene.background=new T.Color(plain?0xffffff:0xe9e6e1); r.shadowMap.enabled=!plain;
     const F=KD.FIN[st.door], dm=plain?mat('#fbfbfa'):mat(F.color,{r:F.rough??.5,cc:F.cc}), bm=plain?mat('#ececea'):mat(WR.BODY[st.body].color,{r:.55}), wall=mat(plain?'#f4f4f2':'#efece6',{r:.95});
     const W=j.W, H=j.H, D=j.D, z0=j.base, bh=j.bodyH, cx=W/2, FR=D+20; // FR = 문 앞면
+    const ddm=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.3,depthWrite:false,toneMapped:false}); // 3D 오더 문: 열린 채 반투명
     const fw=W+1600, fd=D+2600;
     if(plain) box(fw,10,fd,mat('#f1f1ef'),cx,-5,fd/2-200,'nol');
     else { const ft=wood.clone(); ft.needsUpdate=true; ft.repeat.set(fw/2400,fd/1200); box(fw,10,fd,new T.MeshStandardMaterial({map:ft,roughness:.45}),cx,-5,fd/2-200);
@@ -237,13 +258,13 @@ WR.view3d=function(el){
     for(const u of j.units){ const ux=(u.x0+u.x1)/2;
       box(u.w,bh,T18,bm,ux,z0+bh/2,T18/2); box(T18,bh,inner,bm,u.x0+T18/2,z0+bh/2,inner/2); box(T18,bh,inner,bm,u.x1-T18/2,z0+bh/2,inner/2);
       box(u.w,T18,inner,bm,ux,z0+T18/2,inner/2); box(u.w,T18,inner,bm,ux,z0+bh-T18/2,inner/2);
-      if(!plain) for(const p of WR.INNER[u.inner](bh)){
+      for(const p of WR.parts(u,bh)){
         if(p.k==='shelf') box(u.w-2*T18,T18,inner-20,bm,ux,z0+p.z,inner/2);
         if(p.k==='rod'){ const c=new T.Mesh(new T.CylinderGeometry(12,12,u.w-2*T18,16),mat('#b9bec1',{r:.3,m:.8})); c.rotation.z=Math.PI/2; c.position.set(ux,z0+p.z,inner/2); grp.add(c); }
         if(p.k==='drawer') box(u.w-44,p.z1-p.z0-6,20,dm,ux,z0+(p.z0+p.z1)/2,inner-10); }
     }
     for(const d of WR.doors(j)){ const w=d.x1-d.x0-4, L=d.hinge==='좌', piv=new T.Group(); piv.position.set(L?d.x0+2:d.x1-2,0,D+10); grp.add(piv);
-      const b=box(w,bh+31,20,dm,(L?1:-1)*w/2,z0+bh/2,0,piv);
+      const b=box(w,bh+31,20,plain?ddm:dm,(L?1:-1)*w/2,z0+bh/2,0,piv);
       if(!plain&&st.handle!=='none'){ const hb=new T.Mesh(new T.BoxGeometry(st.handle==='bar'?16:10,st.handle==='bar'?360:520,st.handle==='bar'?30:12),mat(st.handle==='bar'?'#9ea4a7':'#3b4043',{r:.35,m:st.handle==='bar'?.7:0})); hb.position.set((L?1:-1)*(w/2-30),1050-bh/2,st.handle==='bar'?28:12); b.add(hb); } /* 문 기준 좌표 (예전엔 문 밖 공중에 떠 있었음) */
       if(!plain) b.add(new T.LineSegments(new T.EdgesGeometry(b.geometry),seamM)); /* 문 테두리 줄눈 (선 잘 보이게, 2026-12-02) */
       piv.userData.L=L; doors.push(piv); }
@@ -253,12 +274,22 @@ WR.view3d=function(el){
     if(j.top&&!plain) ln([[0,H-j.top,FR+1],[W,H-j.top,FR+1]],seamM);
     if(!plain){ ln([[0,z0-16,FR+1],[W,z0-16,FR+1]],seamM); ln([[0.5,0,FR+1],[0.5,H,FR+1]],seamM); ln([[W-.5,0,FR+1],[W-.5,H,FR+1]],seamM); } /* 걸레받이 위 · 양 끝 선 */
     if(plain) labels(j,st,FR+30);
-    setOpen(plain?false:open); fit();
+    setOpen(open); fit(); /* 기본 = 문 열림 (2026-12-02), 3D 오더도 열린 채로 (문은 반투명) */
   }
   /* 3D 오더 (주방과 같은 규칙, 2026-12-02): 칸마다 폭 크게 · 휠라 폭 · 위에 칸 치수선 + 전체 폭 · 왼쪽에 몰딩 / 몸통 / 걸레받이 · 맨 위 현장명 + 마감 */
   function labels(j,st,z){ const W=j.W, H=j.H, z0=j.base, bh=j.bodyH, nw=t=>String(t).length*.62;
-    for(const u of j.units){ const h=Math.max(90,Math.min(260,(u.w-120)/nw(u.w),bh/6)); ftext(String(u.w),(u.x0+u.x1)/2,z0+bh*.56,z,h);
-      ftext(u.inner,(u.x0+u.x1)/2,z0+bh*.56-h*1.1,z,Math.min(70,h*.35),{c:'#555',w:600}); }
+    for(const u of j.units){ const h=Math.max(90,Math.min(200,(u.w-260)/nw(u.w),bh/7)), cxu=(u.x0+u.x1)/2, zi=j.D-5;
+      const S=u.secs||[{z0:0,z1:bh,h:bh}], big=S.reduce((a,s)=>s.z1-s.z0>a.z1-a.z0?s:a,S[0]);
+      ftext(String(u.w),cxu-40,z0+(big.z0+big.z1)/2,zi,h);
+      // 구역 높이: 칸 오른쪽 안에 세로 치수선 (몸통 짜는 숫자)
+      if(u.secs){ const xd=u.x1-70; for(const s of u.secs){ ln([[xd,z0+s.z0,zi],[xd,z0+s.z1,zi]]); for(const y of [s.z0,s.z1]) ln([[xd-30,z0+y,zi],[xd+30,z0+y,zi]]);
+          ftext(String(Math.round(s.h)),xd-48,z0+(s.z0+s.z1)/2,zi,Math.min(80,s.h*.35),{rot:Math.PI/2,c:'#b42318'}); } }
+      else ftext(u.inner,cxu,z0+(big.z0+big.z1)/2-h*1.1,zi,Math.min(70,h*.35),{c:'#555',w:600});
+      for(const p of WR.parts(u,bh)){ if(p.k==='drawer') ftext(`서랍 ${Math.round(p.h||p.z1-p.z0)}`,cxu,z0+(p.z0+p.z1)/2,j.D+8,Math.min(60,(p.z1-p.z0)*.4),{c:'#111'});
+        if(p.k==='rod') ftext('봉',u.x0+90,z0+p.z-45,zi,50,{c:'#555'}); } }
+    // 깊이: 오른쪽 옆면 위에 (정면만 보이면 깊이를 모름 → 비스듬히 보는 시점 + 옆면 글자)
+    { const xr=W+40, yy=H+60; ln([[xr,yy,0],[xr,yy,j.D+20]]); for(const zz of [0,j.D+20]) ln([[xr,yy-35,zz],[xr,yy+35,zz]]); ln([[W,H,0],[xr,yy,0]]); ln([[W,H,j.D+20],[xr,yy,j.D+20]]); /* 오른쪽 위 모서리에 깊이 치수 (앞에서 읽히게 글자는 정면) */
+      ftext(`깊이 ${j.D}`,xr+200,yy+60,j.D+20,100,{c:'#111'}); }
     for(const [w,x] of [[j.fl,j.fl/2],[j.fr,W-j.fr/2]]) if(w) ftext(`휠라 ${w}`,x,z0+bh/2,z,Math.min(72,w*.65),{rot:Math.PI/2});
     // 위: 칸 치수선 + 전체 폭
     const xs=[0]; if(j.fl) xs.push(j.fl); for(const u of j.units) xs.push(u.x1); if(j.fr) xs.push(W); const ys=H+140, yt=H+400;
@@ -276,7 +307,7 @@ WR.view3d=function(el){
     ftext(`문 ${KD.FIN[st.door].name}  ·  속장 ${WR.BODY[st.body].name.replace(' (속장)','')}`,W/2,H+640,z,90,{c:'#1d3a46',w:700}); }
   function setOpen(v){ open=v; for(const p of doors) p.rotation.y=v?(p.userData.L?-1:1)*Math.PI*.58:0; if(gapBack) gapBack.visible=!v; }
   function fit(){ if(!job) return; const W=job.W, H=job.H, asp=cam.aspect||1.4;
-    if(plain){ const w2=W+1500, h2=H+1500; ctl.target.set(W/2-250,H*.5+420,job.D/2); const dist=Math.max(w2/asp,h2)*1.12+900; cam.position.set(W/2-250+W*.12,H*.62+420,job.D+dist); ctl.update(); return; }
+    if(plain){ const w2=W+1900, h2=H+1500; ctl.target.set(W/2-80,H*.5+420,job.D/2); const dist=Math.max(w2/asp,h2)*1.12+900; cam.position.set(W/2-80+W*.42,H*.62+420,job.D+dist*.95); /* 오른쪽에서 비스듬히: 옆면 깊이가 보이게 */ ctl.update(); return; }
     ctl.target.set(W/2,H*.48,job.D/2); const dist=Math.max(W/asp,H)*1.25+2600;
     cam.position.set(W/2+W*.28,H*.62,job.D+dist); ctl.update(); }
   function size(){ const w=el.clientWidth||800, h=el.clientHeight||500; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }
