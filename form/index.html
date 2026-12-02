@@ -367,8 +367,8 @@ KD.fromForm=function(S){
         if(r.kind==='main'&&right&&p.u1>=r.len-1){ p.blind=Math.min(right.ctrD,w); p.blindSide='R'; }
         else if(r.kind==='main'&&left&&p.u0<=1){ p.blind=Math.min(left.ctrD,w); p.blindSide='L'; }
         // 코너장을 꺾인 벽 쪽에 두는 업자도 있다 (2026-12-01 덕산117): 꺾인 벽 첫 장이 A벽 상판 밑으로 들어가 막힘
-        else if(r.kind==='right'&&p.u0<=(r.startU||0)+1){ p.blind=Math.min(A.ctrD,w); p.blindSide='L'; }
-        else if(r.kind==='left'&&p.u1>=r.len-(r.ledgeShift||0)-1){ p.blind=Math.min(A.ctrD,w); p.blindSide='R'; }
+        else if(r.kind==='right'&&p.u0<=(r.startU||0)+1){ p.blind=Math.min(A.ctrD-(S.ledgeSep?(r.ledgeShift||0):0),w); /* 하부가 A 보조대 다음부터라 막힘 = A 상판 깊이 (덕산 586 확정) */ p.blindSide='L'; }
+        else if(r.kind==='left'&&p.u1>=r.len-(r.ledgeShift||0)-1){ p.blind=Math.min(A.ctrD-(S.ledgeSep?(r.ledgeShift||0):0),w); p.blindSide='R'; }
         else { p.blind=0; W.push(`${r.id}벽 코너장(${w})이 꺾이는 벽에 붙어 있지 않아 일반 장으로 그렸어요.`); }
       }
       if(spec.type==='fridge') p.fridge={...fr};
