@@ -260,7 +260,10 @@ WR.view3d=function(el){
       box(u.w,T18,inner,bm,ux,z0+T18/2,inner/2); box(u.w,T18,inner,bm,ux,z0+bh-T18/2,inner/2);
       for(const p of WR.parts(u,bh)){
         if(p.k==='shelf') box(u.w-2*T18,T18,inner-20,bm,ux,z0+p.z,inner/2);
-        if(p.k==='rod'){ const c=new T.Mesh(new T.CylinderGeometry(12,12,u.w-2*T18,16),mat('#b9bec1',{r:.3,m:.8})); c.rotation.z=Math.PI/2; c.position.set(ux,z0+p.z,inner/2); grp.add(c); }
+        if(p.k==='rod'){ /* 옷봉: 크기보다 잘 보이게 (2026-12-02) — 굵고 진한 색 + 양 끝 받침, 3D 오더는 검정 */
+          const L=u.w-2*T18, rm=plain?new T.MeshBasicMaterial({color:0x222222,toneMapped:false}):mat('#2f3438',{r:.35,m:.6});
+          const c=new T.Mesh(new T.CylinderGeometry(20,20,L,20),rm); c.rotation.z=Math.PI/2; c.position.set(ux,z0+p.z,inner*.55); c.castShadow=!plain; grp.add(c);
+          for(const sx of [-1,1]){ const k=new T.Mesh(new T.BoxGeometry(8,70,70),rm); k.position.set(ux+sx*(L/2-4),z0+p.z+10,inner*.55); grp.add(k); } }
         if(p.k==='drawer') box(u.w-44,p.z1-p.z0-6,20,dm,ux,z0+(p.z0+p.z1)/2,inner-10); }
     }
     for(const d of WR.doors(j)){ const w=d.x1-d.x0-4, L=d.hinge==='좌', piv=new T.Group(); piv.position.set(L?d.x0+2:d.x1-2,0,D+10); grp.add(piv);
@@ -280,13 +283,13 @@ WR.view3d=function(el){
   function labels(j,st,z){ const W=j.W, H=j.H, z0=j.base, bh=j.bodyH, nw=t=>String(t).length*.62;
     for(const u of j.units){ const h=Math.max(90,Math.min(200,(u.w-260)/nw(u.w),bh/7)), cxu=(u.x0+u.x1)/2, zi=j.D-5;
       const S=u.secs||[{z0:0,z1:bh,h:bh}], big=S.reduce((a,s)=>s.z1-s.z0>a.z1-a.z0?s:a,S[0]);
-      ftext(String(u.w),cxu-40,z0+(big.z0+big.z1)/2,zi,h);
+      // 칸 폭은 위 치수선에만 (문 안쪽에 크게 쓰지 않음, 2026-12-02)
       // 구역 높이: 칸 오른쪽 안에 세로 치수선 (몸통 짜는 숫자)
       if(u.secs){ const xd=u.x1-70; for(const s of u.secs){ ln([[xd,z0+s.z0,zi],[xd,z0+s.z1,zi]]); for(const y of [s.z0,s.z1]) ln([[xd-30,z0+y,zi],[xd+30,z0+y,zi]]);
-          ftext(String(Math.round(s.h)),xd-48,z0+(s.z0+s.z1)/2,zi,Math.min(80,s.h*.35),{rot:Math.PI/2,c:'#b42318'}); } }
+          ftext(`높이 ${Math.round(s.h)}`,xd-48,z0+(s.z0+s.z1)/2,zi,Math.min(80,s.h*.22),{rot:Math.PI/2,c:'#b42318'}); } }
       else ftext(u.inner,cxu,z0+(big.z0+big.z1)/2-h*1.1,zi,Math.min(70,h*.35),{c:'#555',w:600});
       for(const p of WR.parts(u,bh)){ if(p.k==='drawer') ftext(`서랍 ${Math.round(p.h||p.z1-p.z0)}`,cxu,z0+(p.z0+p.z1)/2,j.D+8,Math.min(60,(p.z1-p.z0)*.4),{c:'#111'});
-        if(p.k==='rod') ftext('봉',u.x0+90,z0+p.z-45,zi,50,{c:'#555'}); } }
+        if(p.k==='rod') ftext('옷봉',cxu,z0+p.z-90,zi,70,{c:'#111'}); } }
     // 깊이: 오른쪽 옆면 위에 (정면만 보이면 깊이를 모름 → 비스듬히 보는 시점 + 옆면 글자)
     { const xr=W+40, yy=H+60; ln([[xr,yy,0],[xr,yy,j.D+20]]); for(const zz of [0,j.D+20]) ln([[xr,yy-35,zz],[xr,yy+35,zz]]); ln([[W,H,0],[xr,yy,0]]); ln([[W,H,j.D+20],[xr,yy,j.D+20]]); /* 오른쪽 위 모서리에 깊이 치수 (앞에서 읽히게 글자는 정면) */
       ftext(`깊이 ${j.D}`,xr+200,yy+60,j.D+20,100,{c:'#111'}); }
@@ -294,7 +297,7 @@ WR.view3d=function(el){
     // 위: 칸 치수선 + 전체 폭
     const xs=[0]; if(j.fl) xs.push(j.fl); for(const u of j.units) xs.push(u.x1); if(j.fr) xs.push(W); const ys=H+140, yt=H+400;
     ln([[0,ys,z],[W,ys,z]]); for(const x of xs){ ln([[x,ys-40,z],[x,ys+60,z]]); ln([[x-18,ys-18,z],[x+18,ys+18,z]]); }
-    for(let i=0;i<xs.length-1;i++){ const w=Math.round(xs[i+1]-xs[i]); if(w>=60) ftext(String(w),(xs[i]+xs[i+1])/2,ys+75,z,w<200?70:95,{c:'#333'}); }
+    for(let i=0;i<xs.length-1;i++){ const w=Math.round(xs[i+1]-xs[i]); if(w>=60) ftext(String(w),(xs[i]+xs[i+1])/2,ys+85,z,w<200?70:130,{c:'#111'}); }
     ln([[0,yt,z],[W,yt,z]]); for(const x of [0,W]){ ln([[x,yt-40,z],[x,ys,z]]); ln([[x-18,yt-18,z],[x+18,yt+18,z]]); }
     ftext(`전체 폭 ${Math.round(W)}`,W/2,yt+80,z,110);
     // 왼쪽: 높이 (몸통 짜는 숫자)
