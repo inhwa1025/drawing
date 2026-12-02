@@ -98,7 +98,7 @@ WR.issues=function(S,job){
     if(w&&u.doors==='문 1짝'&&w>650) add('check',`units.${i}.doors`,`${i+1}번 칸 ${w}에 문 1짝이면 문 폭이 ${w-4}로 넓어요. 2짝 아닌가요?`,'적은 대로 그렸어요.');
     if(!w&&(u.in||u.doors)) add('must',`units.${i}.w`,`${i+1}번 칸 폭이 비어 있어요.`,'그 칸은 빠지고 그렸어요.'); });
   if(job&&num(S.W)&&job.sum&&job.sum!==num(S.W)){ const d=num(S.W)-job.sum;
-    add('must','fl',`폭 합계가 안 맞아요: ${job.lift?'옆판':'휠라'} ${job.fl} + 칸 ${job.sum-job.fl-job.fr} + ${job.lift?'옆판':'휠라'} ${job.fr} = ${job.sum} / 전체 ${num(S.W)} → ${d>0?d+' 남음':(-d)+' 넘침'}. 남는 만큼 휠라(마감 막음)로 메우나요?`,
+    add('must','fl',`폭 합계가 안 맞아요: ${job.lift?'몰딩':'휠라'} ${job.fl} + 칸 ${job.sum-job.fl-job.fr} + ${job.lift?'몰딩':'휠라'} ${job.fr} = ${job.sum} / 전체 ${num(S.W)} → ${d>0?d+' 남음':(-d)+' 넘침'}. 남는 만큼 휠라(마감 막음)로 메우나요?`,
       d>0?'남는 자리를 빈칸으로 그렸어요.':'벽을 넘어가게 그렸어요.'); }
   const f=S.fin||{};
   if(!f.door) add('must','fin.door','문 색을 안 골랐어요.',`${KD.FIN.wg.name}으로 그렸어요.`,`문 색 미정 → ${KD.FIN.wg.name}로 표시`);
@@ -304,7 +304,7 @@ WR.view3d=function(el){
     // 깊이: 오른쪽 옆면 위에 (정면만 보이면 깊이를 모름 → 비스듬히 보는 시점 + 옆면 글자)
     { const xr=W+40, yy=H+60; ln([[xr,yy,0],[xr,yy,j.D+20]]); for(const zz of [0,j.D+20]) ln([[xr,yy-35,zz],[xr,yy+35,zz]]); ln([[W,H,0],[xr,yy,0]]); ln([[W,H,j.D+20],[xr,yy,j.D+20]]); /* 오른쪽 위 모서리에 깊이 치수 (앞에서 읽히게 글자는 정면) */
       ftext(`깊이 ${j.D}`,xr+200,yy+60,j.D+20,100,{c:'#111'}); }
-    for(const [w,x] of [[j.fl,j.fl/2],[j.fr,W-j.fr/2]]) if(w) ftext(`${j.lift?'옆판':'휠라'} ${w}`,x,z0+bh/2,z,Math.min(72,w*.65),{rot:Math.PI/2});
+    for(const [w,x] of [[j.fl,j.fl/2],[j.fr,W-j.fr/2]]) if(w) ftext(`${j.lift?'몰딩':'휠라'} ${w}`,x,z0+bh/2,z,Math.min(72,w*.65),{rot:Math.PI/2});
     if(j.lift&&j.base) ftext(`빈 공간 (띄움 ${j.base})`,((j.fl||0)+W-(j.fr||0))/2,j.base/2,j.D+40,Math.min(90,j.base*.42),{c:'#1d5c74'}); // 신발장 아래 빈 공간
     // 위: 칸 치수선 + 전체 폭
     const xs=[0]; if(j.fl) xs.push(j.fl); for(const u of j.units) xs.push(u.x1); if(j.fr) xs.push(W); const ys=H+140, yt=H+400;
