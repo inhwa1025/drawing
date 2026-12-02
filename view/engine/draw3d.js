@@ -270,16 +270,18 @@ KD.view3d=function(host){
           if(hi.length){ const a=Math.min(...hi.map(p=>p.u0)), e=Math.max(...hi.map(p=>p.u1)), vv=S.upD+S.door+160;
             chain(r,[a,e],vv,S.ceil+40,'air',S.upZ1,new Map([[Math.round(a)+'-'+Math.round(e),{t:`상부 ${Math.round(e-a)}`,c:'#111'}]]),null); } }
         if(!r0){ r0=r; f0=front; } }
-      // 높이: 첫 벽 왼쪽 끝 바깥에 세로 치수 (입면도 오른쪽 치수와 같은 숫자)
-      // 문짝 높이로 끊는다: 걸레받이 / 하부 문(610) / 찬넬 + 상판 / 상판 위 / 상부 문(795, 장 아래로 내려옴) / 몰딩
-      if(r0){ const r=r0, u=(r0.range?r0.range[0]:0)-260, v=Math.min(f0,S.ctrD+S.door)-10, bT=S.toe+DH.base, uB=S.upZ1-DH.upper;
-        const zs=[...new Set([0,S.toe,bT,S.baseH,uB,S.upZ1,S.ceil].map(Math.round))].sort((a,b)=>a-b);
-        ln([W3(r,u,v,zs[0]),W3(r,u,v,zs[zs.length-1])]);
-        for(const z of zs){ ln([W3(r,u+260,v,z),W3(r,u-40,v,z)]); ln([W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]); }
-        let s=0; for(let i=0;i<zs.length-1;i++){ const h=zs[i+1]-zs[i], a=zs[i], door=(a===Math.round(S.toe)&&h===DH.base)||(a===Math.round(uB)&&h===DH.upper), sm=h<170, off=sm&&(s++%2)?95:0;
-          ftext(r,door?`문 ${h}`:String(h),u-48-off,v+2,(zs[i]+zs[i+1])/2,sm?66:92,door?{rot:Math.PI/2,c:'#b42318',w:800}:{rot:Math.PI/2}); }
-        const u2=u-300; ln([W3(r,u2,v,0),W3(r,u2,v,S.ceil)]); for(const z of [0,S.ceil]){ ln([W3(r,u+260,v,z),W3(r,u2-40,v,z)]); ln([W3(r,u2-22,v,z-22),W3(r,u2+22,v,z+22)]); }
-        ftext(r,String(S.ceil),u2-55,v+2,S.ceil/2,92,{rot:Math.PI/2}); }
+      // 높이 (2026-12-02 거제 업자 손표시): 몸통 짜는 숫자만 — 몰딩 / 상부장 / 하부장(걸레받이 · 상판 빼고) / 걸레받이. 문 높이 · 상판 위 · 천장 전체는 안 씀
+      if(r0){ const r=r0, u=(r0.range?r0.range[0]:0)-260, v=Math.min(f0,S.ctrD+S.door)-10;
+        const segs=[[0,S.toe,'걸레받이'],[S.toe,S.baseZ1,'하부장'],[S.upZ0,S.upZ1,'상부장'],[S.upZ1,S.ceil,'몰딩']].filter(([a,b])=>b-a>1);
+        for(const [a,b,name] of segs){ const h=Math.round(b-a), sm=h<200;
+          ln([W3(r,u,v,a),W3(r,u,v,b)]); for(const z of [a,b]){ ln([W3(r,u+260,v,z),W3(r,u-40,v,z)]); ln([W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]); }
+          if(sm) ftext(r,`${name} ${h}`,u-330,v+2,(a+b)/2,72,{c:'#111',w:800});
+          else ftext(r,`${name} ${h}`,u-60,v+2,(a+b)/2,92,{rot:Math.PI/2,c:'#111',w:800}); } }
+      // 벽 끝 상태 (양식 '왼쪽 끝 · 오른쪽 끝': 벽 / 오픈) — 뒷벽(타일 자리)에 크게
+      for(const r of job.runs){ const src=r.src||{}, zb=(S.baseH+S.upZ0)/2;
+        const lo=r.placed.length?Math.min(...r.placed.map(p=>p.u0)):0, hi=r.placed.length?Math.max(...r.placed.map(p=>p.u1)):r.len;
+        if(src.endL) ftext(r,src.endL==='벽'?'◀ 벽':'◀ 오픈',lo+260,12,zb,120,{c:src.endL==='벽'?'#111':'#1d4ed8',w:800});
+        if(src.endR) ftext(r,src.endR==='벽'?'벽 ▶':'오픈 ▶',hi-260,12,zb,120,{c:src.endR==='벽'?'#111':'#1d4ed8',w:800}); }
       // 맨 위: 현장명 + 마감 글자 (거제 2026-12-02). 마감은 색을 바꾸면 apply에서 다시 씀
       if(r0){ const a=r0.range?r0.range[0]:0, e=r0.range?r0.range[1]:r0.len, uc=(a+e)/2, site=String((job.meta&&job.meta.site)||'').trim();
         if(site) ftext(r0,site,uc,60,S.ceil+520,190,{c:'#111',w:800});

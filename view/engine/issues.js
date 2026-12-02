@@ -76,7 +76,7 @@ KD.formIssues=function(S,job){
 
   // 메모에만 적고 목록에서 안 고른 것 (메모는 도면에 안 들어간다)
   const memo=[S.memo,...walls.map(w=>w.memo)].filter(Boolean).join(' ');
-  for(const [re,type,label] of [[/코너/,/^코너장$/,'코너장'],[/싱크|개수대|사각볼|원형볼/,/^싱크장$/,'싱크장'],[/쿡탑|인덕션|가스레인지|화구/,/^쿡탑장/,'쿡탑장'],[/후드/,/^후드장$/,'후드장'],[/식세기|식기세척/,/^식세기 자리$/,'식세기 자리']])
+  for(const [re,type,label] of [[/코너/,/^코너장$/,'코너장'],[/싱크|개수대|사각볼|원형볼|포켓볼/,/^싱크장$/,'싱크장'],[/쿡탑|인덕션|가스레인지|화구/,/^쿡탑장/,'쿡탑장'],[/후드/,/^후드장$/,'후드장'],[/식세기|식기세척/,/^식세기 자리$/,'식세기 자리']])
     if(re.test(memo)&&!anyType(type)){
       const same=out.find(x=>x.msg.includes(`'${label.replace(/장$/,'')}`)&&x.lvl==='must'&&!/^메모/.test(x.msg));
       if(same){ same.msg+=` (메모에만 적혀 있어요 — 메모는 도면에 안 들어가요)`; continue; }
@@ -93,7 +93,9 @@ KD.formIssues=function(S,job){
   if(!util.waterWall||!num(util.waterX)) add('check','util.waterX','수도 · 배수 위치가 비어 있어요.','수도 표시를 빼고 그렸어요.');
 
   // 기본 치수
-  for(const k in STD_NAME){ if((k==='baseH'&&num(std.baseDoorH))||(k==='upH'&&num(std.upDoorH))) continue; /* 새 양식: 문 높이로 장 높이를 계산 (2026-12-02) */ if(!num(std[k])) add('must','std.'+k,`${STD_NAME[k]}${(STD_NAME[k].charCodeAt(STD_NAME[k].length-1)-0xAC00)%28?'이':'가'} 비어 있어요.${k==='mold'?' 상부장 위부터 천장까지 높이를 재서 적어주세요.':''}`,`기본값 ${D[k]}으로 그렸어요.`,`${STD_NAME[k]} 미입력 → ${D[k]} 기준`); }
+  for(const k in STD_NAME){ if((k==='baseH'&&(num(std.baseDoorH)||num(std.baseBodyH)||'baseBodyH' in std))||(k==='upH'&&(num(std.upDoorH)||num(std.upBodyH)||'upBodyH' in std))) continue; /* 새 양식: 문 높이로 장 높이를 계산 (2026-12-02) */ if(!num(std[k])) add('must','std.'+k,`${STD_NAME[k]}${(STD_NAME[k].charCodeAt(STD_NAME[k].length-1)-0xAC00)%28?'이':'가'} 비어 있어요.${k==='mold'?' 상부장 위부터 천장까지 높이를 재서 적어주세요.':''}`,`기본값 ${D[k]}으로 그렸어요.`,`${STD_NAME[k]} 미입력 → ${D[k]} 기준`); }
+  // 몸통 높이 (2026-12-02 거제): 새 양식은 꼭 적는 칸. 비면 문 높이에서 계산
+  for(const [k,lab,how] of [['upBodyH','상부장 높이','몰딩 빼고 상부장 몸통 높이를'],['baseBodyH','하부장 높이','걸레받이 · 상판 빼고 하부장 몸통 높이를']]) if(k in std&&!num(std[k])) add('must','std.'+k,`${lab}가 비어 있어요. ${how} 재서 적어주세요.`,'문 높이에서 계산해서 그렸어요.',`${lab} 미입력 → 문 높이로 계산`);
   const toe=num(std.toe); if(toe&&(toe<80||toe>150)) add('check','std.toe',`걸레받이 ${toe}가 보통(100~150)과 달라요. 맞으면 그대로 두세요.`,'적은 대로 그렸어요.');
 
   // 마감

@@ -277,8 +277,10 @@ KD.makeSTD=function(S,W=[]){
   const F=KD.FIXED, sd={...KD.DEFAULT_STD}; for(const k in (S.std||{})){ const n=num(S.std[k]); if(n) sd[k]=n; }
   // 새 양식(v0.21~)은 장 높이 대신 문짝 높이만 받는다 → 장 높이를 문 높이에서 거꾸로 계산 (예전 양식처럼 장 높이를 적었으면 그 값)
   const has=k=>num((S.std||{})[k])>0;
+  // 몸통 높이를 적었으면 그 값이 우선 (거제 2026-12-02: 업자는 몸통 짤 때 상부장 높이(몰딩 빼고) · 하부장 높이(걸레받이 빼고, 상판 빼고)를 씀)
+  if(has('baseBodyH')) sd.baseH=sd.toe+sd.baseBodyH+F.ctrT; else
   if(!has('baseH')&&sd.baseDoorH) sd.baseH=sd.toe+sd.baseDoorH+F.baseOver;   // 걸레받이 + 하부 문 + (찬넬 + 상판)
-  if(!has('upH')&&sd.upDoorH) sd.upH=sd.upDoorH-F.upDrop;                  // 상부 문은 장보다 아래로 45 내려옴
+  if(has('upBodyH')) sd.upH=sd.upBodyH; else if(!has('upH')&&sd.upDoorH) sd.upH=sd.upDoorH-F.upDrop;                  // 상부 문은 장보다 아래로 45 내려옴
   const ceil=num(S.ceil); if(!ceil) W.push(`천장고가 없어 ${sd.ceil}으로 그렸어요.`);
   const STD={ceil:ceil||sd.ceil, mold:sd.mold, upH:sd.upH, toe:sd.toe, ctrT:F.ctrT, door:F.door, gap:F.gap, toeInset:F.toeInset,
     ctrD:sd.ctrD, upD:sd.upD, tallD:sd.ctrD-F.overhang-F.door, baseZ1:sd.baseH-F.ctrT, baseH:sd.baseH,
@@ -985,7 +987,7 @@ KD.formIssues=function(S,job){
 
   // 메모에만 적고 목록에서 안 고른 것 (메모는 도면에 안 들어간다)
   const memo=[S.memo,...walls.map(w=>w.memo)].filter(Boolean).join(' ');
-  for(const [re,type,label] of [[/코너/,/^코너장$/,'코너장'],[/싱크|개수대|사각볼|원형볼/,/^싱크장$/,'싱크장'],[/쿡탑|인덕션|가스레인지|화구/,/^쿡탑장/,'쿡탑장'],[/후드/,/^후드장$/,'후드장'],[/식세기|식기세척/,/^식세기 자리$/,'식세기 자리']])
+  for(const [re,type,label] of [[/코너/,/^코너장$/,'코너장'],[/싱크|개수대|사각볼|원형볼|포켓볼/,/^싱크장$/,'싱크장'],[/쿡탑|인덕션|가스레인지|화구/,/^쿡탑장/,'쿡탑장'],[/후드/,/^후드장$/,'후드장'],[/식세기|식기세척/,/^식세기 자리$/,'식세기 자리']])
     if(re.test(memo)&&!anyType(type)){
       const same=out.find(x=>x.msg.includes(`'${label.replace(/장$/,'')}`)&&x.lvl==='must'&&!/^메모/.test(x.msg));
       if(same){ same.msg+=` (메모에만 적혀 있어요 — 메모는 도면에 안 들어가요)`; continue; }
@@ -1002,7 +1004,9 @@ KD.formIssues=function(S,job){
   if(!util.waterWall||!num(util.waterX)) add('check','util.waterX','수도 · 배수 위치가 비어 있어요.','수도 표시를 빼고 그렸어요.');
 
   // 기본 치수
-  for(const k in STD_NAME){ if((k==='baseH'&&num(std.baseDoorH))||(k==='upH'&&num(std.upDoorH))) continue; /* 새 양식: 문 높이로 장 높이를 계산 (2026-12-02) */ if(!num(std[k])) add('must','std.'+k,`${STD_NAME[k]}${(STD_NAME[k].charCodeAt(STD_NAME[k].length-1)-0xAC00)%28?'이':'가'} 비어 있어요.${k==='mold'?' 상부장 위부터 천장까지 높이를 재서 적어주세요.':''}`,`기본값 ${D[k]}으로 그렸어요.`,`${STD_NAME[k]} 미입력 → ${D[k]} 기준`); }
+  for(const k in STD_NAME){ if((k==='baseH'&&(num(std.baseDoorH)||num(std.baseBodyH)||'baseBodyH' in std))||(k==='upH'&&(num(std.upDoorH)||num(std.upBodyH)||'upBodyH' in std))) continue; /* 새 양식: 문 높이로 장 높이를 계산 (2026-12-02) */ if(!num(std[k])) add('must','std.'+k,`${STD_NAME[k]}${(STD_NAME[k].charCodeAt(STD_NAME[k].length-1)-0xAC00)%28?'이':'가'} 비어 있어요.${k==='mold'?' 상부장 위부터 천장까지 높이를 재서 적어주세요.':''}`,`기본값 ${D[k]}으로 그렸어요.`,`${STD_NAME[k]} 미입력 → ${D[k]} 기준`); }
+  // 몸통 높이 (2026-12-02 거제): 새 양식은 꼭 적는 칸. 비면 문 높이에서 계산
+  for(const [k,lab,how] of [['upBodyH','상부장 높이','몰딩 빼고 상부장 몸통 높이를'],['baseBodyH','하부장 높이','걸레받이 · 상판 빼고 하부장 몸통 높이를']]) if(k in std&&!num(std[k])) add('must','std.'+k,`${lab}가 비어 있어요. ${how} 재서 적어주세요.`,'문 높이에서 계산해서 그렸어요.',`${lab} 미입력 → 문 높이로 계산`);
   const toe=num(std.toe); if(toe&&(toe<80||toe>150)) add('check','std.toe',`걸레받이 ${toe}가 보통(100~150)과 달라요. 맞으면 그대로 두세요.`,'적은 대로 그렸어요.');
 
   // 마감
@@ -1039,7 +1043,7 @@ const OPT={
   fridge:['4도어','양문형','일반 2도어','고객 기존 제품','없음'],
   cooktop:['가스 2구','가스 3구','인덕션 3구','하이브리드'],
   hood:['슬림후드','매립형','침니후드','아일랜드 후드'],
-  sink:['사각볼','원형볼','2조볼'],
+  sink:['사각볼','원형볼','2조볼','포켓볼'],
   faucet:['거위목','일반 원홀','풀다운 (샤워)','벽수전'],
   dish:['없음','빌트인 식세기','프리스탠딩 식세기'],
   extras:['정수기 (언더싱크)','음식물처리기','빌트인 오븐','빌트인 전자레인지','김치냉장고','인출식 휴지통','상부장 하부 LED','유리 장식장'],
@@ -1047,7 +1051,8 @@ const OPT={
   island:['없음','작게 (1400 × 800)','기본 (1800 × 900)','크게 (2400 × 1000)']
 };
 // 2026-12-01 사용자: 업자는 '상판 포함 높이 · 칸 − 찬넬' 같은 계산을 안 한다. 문짝 높이(상부 795 · 하부 610)를 바로 적게 하고, 장 높이는 프로그램이 문 높이에서 거꾸로 계산
-const STD_F=[['upDoorH','상부장 문 높이',795],['baseDoorH','하부장 문 높이',610],['toe','걸레받이',100],['mold','몰딩',''] /* 비워둠: 미리 채우면 업자가 안 보고 넘김 (거제 60인데 50으로 옴 2026-12-02) */,['ctrD','상판 깊이',600],['upD','상부장 깊이',300]];
+const STD_F=[['mold','몰딩',''],['upBodyH','상부장 높이',''],['baseBodyH','하부장 높이',''],['toe','걸레받이',100],['upDoorH','상부장 문 높이',795],['baseDoorH','하부장 문 높이',610],['ctrD','상판 깊이',600],['upD','상부장 깊이',300]]; /* 위에서부터. 몰딩 · 몸통 높이는 빈칸 + 꼭 (거제 2026-12-02: 미리 채우면 안 보고 넘김, 몸통 짤 때 쓰는 숫자) */
+const STD_REQ={mold:['몰딩 높이 (상부장 위 ~ 천장)','예: 60'],upBodyH:['상부장 높이 (몰딩 빼고)','예: 780'],baseBodyH:['하부장 높이 (걸레받이 · 상판 빼고)','예: 650']};
 const today=new Date().toISOString().slice(0,10);
 const blankWall=(id,pos='')=>({id,pos,len:'',ctrD:'',ledge:'',aisle:'',base:[{w:'',t:''}],upper:[{w:'',t:'',d:''}],memo:''});
 const blank=()=>({v:1,company:'',person:'',phone:'',site:'',date:today,shape:'ㄱ자',ceil:'',
@@ -1099,12 +1104,12 @@ const ctrSw=o=>{ const c=(KD.COUNTERS||[]).find(c=>o.includes(c.name)); if(!c) r
 /* 메모 안내: 업자들이 메모에 적으면 도면에 반영되는 줄 안다 (덕산117: '1190장 코너장', '엠보사각볼 거위목').
  * 메모 줄에서 장 종류 · 폭을 찾아 '목록에서 바꾸기' 버튼을 준다. 메모 자체는 그대로 둔다 */
 const MEMO_T=[
-  {re:/코너/,t:'코너장',k:['base','upper']},{re:/싱크|개수대|사각볼|원형볼|2조볼|엠보/,t:'싱크장',k:['base']},
+  {re:/코너/,t:'코너장',k:['base','upper']},{re:/싱크|개수대|사각볼|원형볼|2조볼|포켓볼|엠보/,t:'싱크장',k:['base']},
   {re:/쿡탑|인덕션|가스레인지|화구|하이브리드/,t:'쿡탑장',k:['base']},{re:/후드/,t:'후드장',k:['upper']},
   {re:/식세기|식기세척/,t:'식세기 자리',k:['base']},{re:/냉장고/,t:'냉장고장',k:['base']},
   {re:/양념/,t:'양념장',k:['base']},{re:/오븐/,t:'오븐장',k:['base']},{re:/서랍\s*([234])\s*단/,t:'서랍',k:['base']}];
 const MEMO_APP=[
-  {re:/(사각볼|원형볼|2조볼)/,k:'app.sink',v:m=>m[1],lab:'싱크볼'},
+  {re:/(사각볼|원형볼|2조볼|포켓볼)/,k:'app.sink',v:m=>m[1],lab:'싱크볼'},
   {re:/(거위목|풀다운|원홀|벽\s*수전)/,k:'app.faucet',v:m=>/벽/.test(m[1])?'벽수전':({거위목:'거위목',풀다운:'풀다운 (샤워)',원홀:'일반 원홀'})[m[1]],lab:'수전'},
   {re:/(인덕션|가스\s*[23]구|하이브리드)/,k:'app.cooktop',v:m=>/인덕션/.test(m[1])?'인덕션 3구':/하이브리드/.test(m[1])?'하이브리드':'가스 '+m[1].match(/[23]/)[0]+'구',lab:'쿡탑'},
   {re:/(슬림후드|매립형|침니)/,k:'app.hood',v:m=>m[1]==='침니'?'침니후드':m[1],lab:'후드'},
@@ -1272,6 +1277,7 @@ function wallHTML(w,wi){
     <div class="wall-h"><b><span class="tag">${w.id}</span>${w.id}벽</b>${wi>0&&S.walls.length>Math.max(1,SHAPES[S.shape].length)?`<button class="btn" type="button" data-rmwall="${wi}">벽 삭제</button>`:''}</div>
     ${wi>0?sel(`walls.${wi}.pos`,'위치',POS):''}
     ${inp(`walls.${wi}.len`,'벽 길이 (mm)',{num:1,ph:'예: 3895',req:1})}
+    <div class="grid2">${sel(`walls.${wi}.endL`,'왼쪽 끝',['벽','오픈'],{none:'코너 · 선택'})}${sel(`walls.${wi}.endR`,'오른쪽 끝',['벽','오픈'],{none:'코너 · 선택'})}</div>
     <div class="grid3">${inp(`walls.${wi}.ctrD`,'상판 깊이 (다를 때만)',{num:1,ph:'기본값'})}${inp(`walls.${wi}.ledge`,'보조대 (뒤 턱) 폭',{num:1,ph:'없음'})}${/맞은편|대면/.test(w.pos||'')?inp(`walls.${wi}.aisle`,'통로 폭',{num:1,ph:'1100'}):''}</div>${wi===0?'<p class="hint">보조대가 있으면 코너장이 있는 꺾인 벽(B벽)의 <b>하부</b>는 보조대만큼 짧게 적어요. 상부는 벽 전체 길이 그대로. <a class="more" href="../guide/#ledge" target="_blank" rel="noopener">그림으로 보기</a></p>':(parseInt(S.walls[0].ledge)>0&&/오른쪽|왼쪽/.test(w.pos||'')?`<p class="hint">A벽 보조대 ${parseInt(S.walls[0].ledge)}: 이 벽 <b>하부</b>는 보조대만큼 짧게, <b>상부</b>는 벽 전체 길이로 적어요.</p>`:'')}
     <div class="mods"><div class="mods-h"><span>하부장 · 키큰장 <small style="font-weight:400;color:var(--muted)">왼쪽부터</small></span><span id="sum-${wi}-base">${sumHTML(wi,'base')}</span></div>
       ${modRows(wi,'base')}<button class="btn add" type="button" data-add="${wi}.base">+ 하부 모듈 추가</button>${pvBox(wi,'base')}</div>
@@ -1303,8 +1309,8 @@ function render(){
     <div class="grid2">${sel('util.winWall','창문 벽',wallIds(),{none:'창문 없음'})}${inp('util.winX','창문 위치',{num:1})}</div>
     <div class="grid2">${inp('util.winW','창문 폭',{num:1})}${inp('util.winZ','창문 아래 높이',{num:1})}</div>
   </section>
-  <section class="card"><h2>문짝 높이 · 깊이 <small>다르면 고쳐주세요 <a class="more" href="../guide/#height" target="_blank" rel="noopener">설명</a></small></h2>
-    <div class="grid3">${STD_F.map(([k,l])=>k==='mold'?inp('std.mold','몰딩 높이 (상부장 위 ~ 천장)',{num:1,req:1,ph:'예: 60'}):inp('std.'+k,l,{num:1})).join('')}</div><div class="stdz" id="stdz">${stdLine()}</div></section>
+  <section class="card"><h2>높이 · 깊이 <small>위에서부터 · 꼭 칸은 현장에서 재서 <a class="more" href="../guide/#height" target="_blank" rel="noopener">설명</a></small></h2>
+    <div class="grid3">${STD_F.map(([k,l])=>STD_REQ[k]?inp('std.'+k,STD_REQ[k][0],{num:1,req:1,ph:STD_REQ[k][1]}):inp('std.'+k,l,{num:1})).join('')}</div><div class="stdz" id="stdz">${stdLine()}</div></section>
   <section class="card"><h2>가전 · 부속</h2>
     <div class="f"><span>냉장고</span>${radio('app.fridge',OPT.fridge)}</div>
     ${inp('app.fridgeSize','냉장고 규격 (알면)',{ph:'예: 912 × 1860'})}
@@ -1383,7 +1389,7 @@ function buildText(ack){
   L.push(`현장: ${v(S.site)}`);
   L.push(`모양: ${S.shape} · 천장고 ${v(S.ceil)}`);
   for(const [i,w] of S.walls.entries()){ L.push('');
-    L.push(`■ ${w.id}벽${w.pos?` (${w.pos})`:''} · 길이 ${v(w.len)}${w.ctrD?` · 상판 깊이 ${w.ctrD}`:''}${w.ledge?` · 보조대 ${w.ledge}`:''}${w.aisle?` · 통로 ${w.aisle}`:''}`);
+    L.push(`■ ${w.id}벽${w.pos?` (${w.pos})`:''}${w.endL||w.endR?` · 왼쪽 끝 ${w.endL||'-'} / 오른쪽 끝 ${w.endR||'-'}`:''} · 길이 ${v(w.len)}${w.ctrD?` · 상판 깊이 ${w.ctrD}`:''}${w.ledge?` · 보조대 ${w.ledge}`:''}${w.aisle?` · 통로 ${w.aisle}`:''}`);
     L.push(`  하부: ${mods(w.base)||'-'}  [합계 ${sumOf(w.base)}]`);
     L.push(`  상부: ${mods(w.upper)||'-'}  [합계 ${sumOf(w.upper)}]`);
     if(w.memo) L.push(`  메모: ${w.memo}`); }
@@ -1391,7 +1397,7 @@ function buildText(ack){
   L.push(`  가스: ${u.gasWall||'-'}벽 ${v(u.gasX)}, 높이 ${v(u.gasZ)}${u.gasPipe?' · 가스관 상부장 통과':''}`);
   L.push(`  수도 · 배수: ${u.waterWall?u.waterWall+'벽 '+v(u.waterX):'-'}`);
   L.push(`  창문: ${u.winWall?`${u.winWall}벽 ${v(u.winX)}, 폭 ${v(u.winW)}, 아래 높이 ${v(u.winZ)}`:'없음'}`);
-  L.push('','■ 문짝 높이 · 깊이'); L.push('  '+STD_F.map(([k,l])=>`${l} ${v(S.std[k])}`).join(' / '));
+  L.push('','■ 높이 · 깊이'); L.push('  '+STD_F.map(([k,l])=>`${l} ${v(S.std[k])}`).join(' / '));
   const a=S.app; L.push('','■ 가전 · 부속');
   L.push(`  냉장고: ${v(a.fridge)}${a.fridgeSize?` (${a.fridgeSize})`:''}`);
   L.push(`  쿡탑: ${v(a.cooktop)} · 후드: ${v(a.hood)}`);

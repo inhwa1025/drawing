@@ -22,8 +22,10 @@ KD.makeSTD=function(S,W=[]){
   const F=KD.FIXED, sd={...KD.DEFAULT_STD}; for(const k in (S.std||{})){ const n=num(S.std[k]); if(n) sd[k]=n; }
   // 새 양식(v0.21~)은 장 높이 대신 문짝 높이만 받는다 → 장 높이를 문 높이에서 거꾸로 계산 (예전 양식처럼 장 높이를 적었으면 그 값)
   const has=k=>num((S.std||{})[k])>0;
+  // 몸통 높이를 적었으면 그 값이 우선 (거제 2026-12-02: 업자는 몸통 짤 때 상부장 높이(몰딩 빼고) · 하부장 높이(걸레받이 빼고, 상판 빼고)를 씀)
+  if(has('baseBodyH')) sd.baseH=sd.toe+sd.baseBodyH+F.ctrT; else
   if(!has('baseH')&&sd.baseDoorH) sd.baseH=sd.toe+sd.baseDoorH+F.baseOver;   // 걸레받이 + 하부 문 + (찬넬 + 상판)
-  if(!has('upH')&&sd.upDoorH) sd.upH=sd.upDoorH-F.upDrop;                  // 상부 문은 장보다 아래로 45 내려옴
+  if(has('upBodyH')) sd.upH=sd.upBodyH; else if(!has('upH')&&sd.upDoorH) sd.upH=sd.upDoorH-F.upDrop;                  // 상부 문은 장보다 아래로 45 내려옴
   const ceil=num(S.ceil); if(!ceil) W.push(`천장고가 없어 ${sd.ceil}으로 그렸어요.`);
   const STD={ceil:ceil||sd.ceil, mold:sd.mold, upH:sd.upH, toe:sd.toe, ctrT:F.ctrT, door:F.door, gap:F.gap, toeInset:F.toeInset,
     ctrD:sd.ctrD, upD:sd.upD, tallD:sd.ctrD-F.overhang-F.door, baseZ1:sd.baseH-F.ctrT, baseH:sd.baseH,
