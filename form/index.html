@@ -159,7 +159,7 @@ KD.VERSION='0.26';
 /* 업자 기본 치수. 양식의 '기본 높이 · 깊이'가 있으면 그 값이 우선 */
 KD.DEFAULT_STD = {baseH:850, toe:100, upH:750, mold:60, ctrD:600, upD:300, ceil:2300};
 KD.FIXED = {ctrT:20, door:20, gap:3, toeInset:50, overhang:20, aisle:1100,
-  baseOver:90, upDrop:45}; // 하부 문 위 찬넬 70 + 상판 20 (외간1길: 850 = 걸레받이 150 + 문 610 + 90) · 상부 문 내림 45
+  baseOver:90, upDrop:45, ledgeUp:100}; // ledgeUp: 보조대가 상판보다 높은 만큼 (확인 필요) // 하부 문 위 찬넬 70 + 상판 20 (외간1길: 850 = 걸레받이 150 + 문 610 + 90) · 상부 문 내림 45
 
 /* 도어 마감 */
 /* 2026-11-29 피드백: 색 차이가 눈에 잘 안 띔 → 백 / 연그레이 / 진그레이 명도 간격을 벌리고, 유광은 반사를 더 강하게 */
@@ -302,7 +302,8 @@ KD.fromForm=function(S){
   if(!walls.length) throw new Error('벽 길이가 하나도 없어요. 양식의 A벽 길이를 확인해 주세요.');
   const LA=num(walls[0].len);
   const kindOf=(w,i)=> i===0?'main': /오른쪽/.test(w.pos||'')?'right': /왼쪽/.test(w.pos||'')?'left': /대면/.test(w.pos||'')?'island': /맞은편/.test(w.pos||'')?'opposite':'right';
-  const runs=walls.map((w,i)=>({id:w.id||'ABCDEF'[i], kind:kindOf(w,i), len:num(w.len), ctrD:num(w.ctrD)||STD.ctrD, ledge:num(w.ledge)||0, src:w}));
+  // 보조대 (2026-12-02): 상판 뒤 벽 쪽에 따로 놓는 선반. 새 양식(ledgeSep)은 상판 깊이를 보조대 빼고 받는다 → 내부 ctrD = 상판 + 보조대(벽에서 상판 앞까지). 예전 데이터는 상판 깊이에 보조대 포함
+  const runs=walls.map((w,i)=>({id:w.id||'ABCDEF'[i], kind:kindOf(w,i), len:num(w.len), ctrD:(num(w.ctrD)||STD.ctrD)+(S.ledgeSep?(num(w.ledge)||0):0), ledge:num(w.ledge)||0, src:w}));
   const A=runs[0];
   for(const r of runs){
     r.name=r.id+'면'; r.wall=r.kind!=='island'; r.range=[0,r.len];
@@ -404,7 +405,7 @@ KD.fromForm=function(S){
     });
     r.upperEnd=uu;
     const bs=r.placed.filter(p=>p.layer==='base').sort((a,b)=>a.u0-b.u0);
-    r.counters=[]; for(const p of bs){ const l=r.counters[r.counters.length-1]; if(l&&p.u0<=l.u1+1) l.u1=Math.max(l.u1,p.u1); else r.counters.push({u0:p.u0,u1:p.u1,v0:0,v1:r.ctrD,holes:[]}); }
+    r.counters=[]; for(const p of bs){ const l=r.counters[r.counters.length-1]; if(l&&p.u0<=l.u1+1) l.u1=Math.max(l.u1,p.u1); else r.counters.push({u0:p.u0,u1:p.u1,v0:r.ledge,v1:r.ctrD,holes:[]}); } /* 상판은 보조대 앞부터 */
     r.molding=[]; for(const p of r.placed.filter(p=>p.layer!=='base').sort((a,b)=>a.u0-b.u0)){ const dd=p.v0+p.d+F.door, l=r.molding[r.molding.length-1];
       if(l&&Math.abs(p.u0-l[1])<1&&l[2]===dd) l[1]=p.u1; else r.molding.push([p.u0,p.u1,dd]); }
   }
@@ -1065,7 +1066,7 @@ const EXAMPLE=()=>{ const s=blank(); Object.assign(s,{company:'(예시) 청목�
   s.walls=[{id:'A',pos:'',len:'3895',ctrD:'',ledge:'',aisle:'',memo:'왼쪽 1660 = 냉장고장 1000 + 가전장 600 + EP 20×3',
     base:[{w:'20',t:'EP (마감판)'},{w:'1000',t:'냉장고장'},{w:'20',t:'EP (마감판)'},{w:'600',t:'가전장 (밥솥 · 렌지)'},{w:'20',t:'EP (마감판)'},{w:'405',t:'문 1짝',h:'L'},{w:'600',t:'쿡탑장 (서랍)'},{w:'1230',t:'코너장'}],
     upper:[{w:'405',t:'문 1짝',d:''},{w:'600',t:'후드장',d:''},{w:'20',t:'휠라',d:''},{w:'440',t:'가스관 통과장',d:'210'},{w:'430',t:'문 1짝',d:''},{w:'20',t:'휠라',d:''}]},
-   {id:'B',pos:'A벽 오른쪽 끝에서 꺾임',len:'2120',ctrD:'670',ledge:'110',aisle:'',memo:'상판 670 = 하부장 560 + 보조대 110. 상부 320은 코너에서 A벽과 겹침',
+   {id:'B',pos:'A벽 오른쪽 끝에서 꺾임',len:'2120',ctrD:'560',ledge:'110',aisle:'',memo:'상판 560 + 상판 뒤 보조대 110. 상부 320은 코너에서 A벽과 겹침',
     base:[{w:'600',t:'코너장'},{w:'920',t:'싱크장'},{w:'300',t:'양념장'},{w:'280',t:'문 1짝'}],
     upper:[{w:'700',t:'문 2짝',d:''},{w:'700',t:'문 2짝',d:''},{w:'700',t:'문 2짝',d:''},{w:'20',t:'휠라',d:''}]}];
   Object.assign(s.util,{gasWall:'A',gasX:'2905',gasZ:'1000',gasPipe:true,waterWall:'B',waterX:'1060'});
@@ -1155,7 +1156,7 @@ function sumHTML(wi,kind){ const w=S.walls[wi], s=sumOf(w[kind]), L=parseInt(w.l
   const d=L-s;
   // A벽 하부가 코너 쪽에서 (꺾인 벽 상판 깊이 − 20)쯤 남고 꺾인 벽 첫 장이 코너장이면 정상
   if(wi===0&&d>0){ const t=S.walls.slice(1).find(x=>/오른쪽|왼쪽/.test(x.pos||'')), tl=t?t.base.filter(q=>parseInt(q.w)>0):[], cm=t&&(/오른쪽/.test(t.pos)?tl[0]:tl[tl.length-1]);
-    const cd=t?(parseInt(t.ctrD)||parseInt(S.std.ctrD)||600)-20:0;
+    const cd=t?(parseInt(t.ctrD)||parseInt(S.std.ctrD)||600)+(parseInt(t.ledge)||0)-20:0; /* 상판 깊이는 보조대 빼고 받음 */
     if(cm&&cm.t==='코너장'&&Math.abs(d-cd)<=60) return `<span class="sum ok">합계 ${s} / 벽 ${L} · ${d}는 ${t.id}벽 코너장 자리 ✓</span>`; }
   return `<span class="sum ${d===0?'ok':'warn'}">합계 ${s} / 벽 ${L}${d===0?' ✓':` · ${d>0?d+' 남음':(-d)+' 넘침'}`}</span>`; }
 /* 실제 문짝 크기 (칸 치수 − 공제 기준). 업자가 '칸'과 '실제 문'을 헷갈리지 않게 줄마다 보여준다 */
@@ -1278,7 +1279,7 @@ function wallHTML(w,wi){
     ${wi>0?sel(`walls.${wi}.pos`,'위치',POS):''}
     ${inp(`walls.${wi}.len`,'벽 길이 (mm)',{num:1,ph:'예: 3895',req:1})}
     <div class="grid2">${sel(`walls.${wi}.endL`,'왼쪽 끝',['벽','오픈'],{none:'코너 · 선택'})}${sel(`walls.${wi}.endR`,'오른쪽 끝',['벽','오픈'],{none:'코너 · 선택'})}</div>
-    <div class="grid3">${inp(`walls.${wi}.ctrD`,'상판 깊이 (다를 때만)',{num:1,ph:'기본값'})}${inp(`walls.${wi}.ledge`,'보조대 (뒤 턱) 폭',{num:1,ph:'없음'})}${/맞은편|대면/.test(w.pos||'')?inp(`walls.${wi}.aisle`,'통로 폭',{num:1,ph:'1100'}):''}</div>${wi===0?'<p class="hint">보조대가 있으면 코너장이 있는 꺾인 벽(B벽)의 <b>하부</b>는 보조대만큼 짧게 적어요. 상부는 벽 전체 길이 그대로. <a class="more" href="../guide/#ledge" target="_blank" rel="noopener">그림으로 보기</a></p>':(parseInt(S.walls[0].ledge)>0&&/오른쪽|왼쪽/.test(w.pos||'')?`<p class="hint">A벽 보조대 ${parseInt(S.walls[0].ledge)}: 이 벽 <b>하부</b>는 보조대만큼 짧게, <b>상부</b>는 벽 전체 길이로 적어요.</p>`:'')}
+    <div class="grid3">${inp(`walls.${wi}.ctrD`,'상판 깊이 (보조대 빼고 · 다를 때만)',{num:1,ph:'기본값'})}${inp(`walls.${wi}.ledge`,'보조대 폭 (상판 뒤 벽쪽 선반)',{num:1,ph:'없음'})}${/맞은편|대면/.test(w.pos||'')?inp(`walls.${wi}.aisle`,'통로 폭',{num:1,ph:'1100'}):''}</div>${wi===0?'<p class="hint">보조대가 있으면 코너장이 있는 꺾인 벽(B벽)의 <b>하부</b>는 보조대만큼 짧게 적어요. 상부는 벽 전체 길이 그대로. <a class="more" href="../guide/#ledge" target="_blank" rel="noopener">그림으로 보기</a></p>':(parseInt(S.walls[0].ledge)>0&&/오른쪽|왼쪽/.test(w.pos||'')?`<p class="hint">A벽 보조대 ${parseInt(S.walls[0].ledge)}: 이 벽 <b>하부</b>는 보조대만큼 짧게, <b>상부</b>는 벽 전체 길이로 적어요.</p>`:'')}
     <div class="mods"><div class="mods-h"><span>하부장 · 키큰장 <small style="font-weight:400;color:var(--muted)">왼쪽부터</small></span><span id="sum-${wi}-base">${sumHTML(wi,'base')}</span></div>
       ${modRows(wi,'base')}<button class="btn add" type="button" data-add="${wi}.base">+ 하부 모듈 추가</button>${pvBox(wi,'base')}</div>
     <div class="mods"><div class="mods-h"><span>상부장 <small style="font-weight:400;color:var(--muted)">왼쪽부터 · 꺾인 벽은 A벽 상부장 깊이(300) 다음부터 · 깊이는 다를 때만 <a class="more" href="../guide/#corner" target="_blank" rel="noopener">코너 설명</a></small></span><span id="sum-${wi}-upper">${sumHTML(wi,'upper')}</span></div><div id="tn-${wi}">${tallNote(wi)}</div>
@@ -1389,7 +1390,7 @@ function buildText(ack){
   L.push(`현장: ${v(S.site)}`);
   L.push(`모양: ${S.shape} · 천장고 ${v(S.ceil)}`);
   for(const [i,w] of S.walls.entries()){ L.push('');
-    L.push(`■ ${w.id}벽${w.pos?` (${w.pos})`:''}${w.endL||w.endR?` · 왼쪽 끝 ${w.endL||'-'} / 오른쪽 끝 ${w.endR||'-'}`:''} · 길이 ${v(w.len)}${w.ctrD?` · 상판 깊이 ${w.ctrD}`:''}${w.ledge?` · 보조대 ${w.ledge}`:''}${w.aisle?` · 통로 ${w.aisle}`:''}`);
+    L.push(`■ ${w.id}벽${w.pos?` (${w.pos})`:''}${w.endL||w.endR?` · 왼쪽 끝 ${w.endL||'-'} / 오른쪽 끝 ${w.endR||'-'}`:''} · 길이 ${v(w.len)}${w.ctrD?` · 상판 깊이 ${w.ctrD}`:''}${w.ledge?` · 보조대 ${w.ledge} (상판 뒤 선반)`:''}${w.aisle?` · 통로 ${w.aisle}`:''}`);
     L.push(`  하부: ${mods(w.base)||'-'}  [합계 ${sumOf(w.base)}]`);
     L.push(`  상부: ${mods(w.upper)||'-'}  [합계 ${sumOf(w.upper)}]`);
     if(w.memo) L.push(`  메모: ${w.memo}`); }
@@ -1412,7 +1413,7 @@ function buildText(ack){
     for(const x of ack) L.push(`  ${x.lvl==='must'?'[꼭]':'[확인]'} ${x.msg}`,`     → ${x.fix}`); }
   L.push('','※ 손스케치 사진은 따로 보내주세요.');
   L.push('','── 아래는 도면 프로그램용 데이터예요. 지우지 말고 같이 보내주세요 ──');
-  const D0={...S,rev}; const D=ack&&ack.length?{...D0,ack:ack.map(({lvl,msg,fix})=>({lvl,msg,fix})),ackAt:(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`)(new Date())}:{...D0};
+  const D0={...S,rev,ledgeSep:true}; /* 상판 깊이와 보조대를 따로 받는 양식 (2026-12-02) */ const D=ack&&ack.length?{...D0,ack:ack.map(({lvl,msg,fix})=>({lvl,msg,fix})),ackAt:(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`)(new Date())}:{...D0};
   if(!(ack&&ack.length)){ delete D.ack; delete D.ackAt; }
   L.push('#DATA '+JSON.stringify(D));
   return L.join('\n');

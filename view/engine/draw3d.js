@@ -181,6 +181,8 @@ KD.view3d=function(host){
           lbox(r,h.u0,h.u1,h.v0,h.v1,bz,bz+t,mats.steel); lbox(r,h.u0,h.u0+t,h.v0,h.v1,bz,z1-1,mats.steel); lbox(r,h.u1-t,h.u1,h.v0,h.v1,bz,z1-1,mats.steel);
           lbox(r,h.u0,h.u1,h.v0,h.v0+t,bz,z1-1,mats.steel); lbox(r,h.u0,h.u1,h.v1-t,h.v1,bz,z1-1,mats.steel); }
       }
+      // 보조대: 상판 뒤(벽 쪽)에 따로 놓는 선반 — 상판보다 100 높게 (2026-12-02 덕산, 높이 확인 필요)
+      if(r.ledge) for(const c of r.counters){ const zt=S.baseH+KD.FIXED.ledgeUp; if(plain){ edge(lbox(r,c.u0,c.u1,0,r.ledge,S.baseZ1,zt,mats.ctr),mats.ctrLine); continue; } const mm=M({roughness:.32,clearcoat:.35,clearcoatRoughness:.2}); lbox(r,c.u0,c.u1,0,r.ledge,S.baseZ1,zt,mm); ctrMeshes.push({m:mm,w:c.u1-c.u0,d:r.ledge}); }
       for(const [a,c,dd] of r.molding) edge(lbox(r,a,c,0,dd,S.upZ1,S.ceil,mats.up),mats.lineUp);
     }
     /* 아일랜드 식탁: 주방 쪽(-y)에 문 달린 수납장, 반대쪽은 의자 자리 오버행 */
@@ -268,7 +270,7 @@ KD.view3d=function(host){
           const lo=r.placed.filter(p=>p.layer!=='upper'&&p.type!=='gap'), hi=r.placed.filter(p=>p.layer==='upper');
           // A벽(기준 벽)은 코너 쪽 끝까지 잰 길이로 (덕산 업자 2026-12-02: A 하부 · 상부 둘 다 2970. 꺾인 벽은 자기 장 길이 1810 · 1910)
           const ext=(a,e)=>{ if(r.kind==='main'){ if(job.runs.some(q=>q.kind==='right'&&q.placed.length)) e=r.len; if(job.runs.some(q=>q.kind==='left'&&q.placed.length)) a=0; } return [a,e]; };
-          if(lo.length){ const [a,e]=ext(Math.min(...lo.map(p=>p.u0)),Math.max(...lo.map(p=>p.u1))); chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}`,c:'#111'}]]),blk); }
+          if(lo.length){ const [a,e]=ext(Math.min(...lo.map(p=>p.u0)),Math.max(...lo.map(p=>p.u1))); chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}${r.ledgeShift?` (A 보조대 ${r.ledgeShift} 뺌)`:''}`,c:'#111'}]]),blk); }
           if(hi.length){ const [a,e]=ext(Math.min(...hi.map(p=>p.u0)),Math.max(...hi.map(p=>p.u1))), vv=S.upD+S.door+160;
             chain(r,[a,e],vv,S.ceil+40,'air',S.upZ1,new Map([[Math.round(a)+'-'+Math.round(e),{t:`상부 ${Math.round(e-a)}`,c:'#111'}]]),null); } }
         if(!r0){ r0=r; f0=front; } }
@@ -279,6 +281,8 @@ KD.view3d=function(host){
           ln([W3(r,u,v,a),W3(r,u,v,b)]); for(const z of [a,b]){ ln([W3(r,u+260,v,z),W3(r,u-40,v,z)]); ln([W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]); }
           if(sm) ftext(r,`${name} ${h}`,u-330,v+2,(a+b)/2,72,{c:'#111',w:800});
           else ftext(r,`${name} ${h}`,u-60,v+2,(a+b)/2,92,{rot:Math.PI/2,c:'#111',w:800}); } }
+      // 보조대 글자 (앞면에)
+      for(const r of job.runs) if(r.ledge&&r.counters.length){ const c=r.counters.reduce((x,y)=>y.u1-y.u0>x.u1-x.u0?y:x); ftext(r,`보조대 ${r.ledge}`,(c.u0+c.u1)/2+(c.u1-c.u0)/4,r.ledge+4,S.baseH+KD.FIXED.ledgeUp/2,90,{c:'#111',w:800}); }
       // 벽 끝 상태 (양식 '왼쪽 끝 · 오른쪽 끝': 벽 / 오픈) — 뒷벽(타일 자리)에 크게
       for(const r of job.runs){ const src=r.src||{}, zb=(S.baseH+S.upZ0)/2;
         const lo=r.placed.length?Math.min(...r.placed.map(p=>p.u0)):0, hi=r.placed.length?Math.max(...r.placed.map(p=>p.u1)):r.len;

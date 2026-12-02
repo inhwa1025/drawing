@@ -47,7 +47,8 @@ KD.fromForm=function(S){
   if(!walls.length) throw new Error('벽 길이가 하나도 없어요. 양식의 A벽 길이를 확인해 주세요.');
   const LA=num(walls[0].len);
   const kindOf=(w,i)=> i===0?'main': /오른쪽/.test(w.pos||'')?'right': /왼쪽/.test(w.pos||'')?'left': /대면/.test(w.pos||'')?'island': /맞은편/.test(w.pos||'')?'opposite':'right';
-  const runs=walls.map((w,i)=>({id:w.id||'ABCDEF'[i], kind:kindOf(w,i), len:num(w.len), ctrD:num(w.ctrD)||STD.ctrD, ledge:num(w.ledge)||0, src:w}));
+  // 보조대 (2026-12-02): 상판 뒤 벽 쪽에 따로 놓는 선반. 새 양식(ledgeSep)은 상판 깊이를 보조대 빼고 받는다 → 내부 ctrD = 상판 + 보조대(벽에서 상판 앞까지). 예전 데이터는 상판 깊이에 보조대 포함
+  const runs=walls.map((w,i)=>({id:w.id||'ABCDEF'[i], kind:kindOf(w,i), len:num(w.len), ctrD:(num(w.ctrD)||STD.ctrD)+(S.ledgeSep?(num(w.ledge)||0):0), ledge:num(w.ledge)||0, src:w}));
   const A=runs[0];
   for(const r of runs){
     r.name=r.id+'면'; r.wall=r.kind!=='island'; r.range=[0,r.len];
@@ -149,7 +150,7 @@ KD.fromForm=function(S){
     });
     r.upperEnd=uu;
     const bs=r.placed.filter(p=>p.layer==='base').sort((a,b)=>a.u0-b.u0);
-    r.counters=[]; for(const p of bs){ const l=r.counters[r.counters.length-1]; if(l&&p.u0<=l.u1+1) l.u1=Math.max(l.u1,p.u1); else r.counters.push({u0:p.u0,u1:p.u1,v0:0,v1:r.ctrD,holes:[]}); }
+    r.counters=[]; for(const p of bs){ const l=r.counters[r.counters.length-1]; if(l&&p.u0<=l.u1+1) l.u1=Math.max(l.u1,p.u1); else r.counters.push({u0:p.u0,u1:p.u1,v0:r.ledge,v1:r.ctrD,holes:[]}); } /* 상판은 보조대 앞부터 */
     r.molding=[]; for(const p of r.placed.filter(p=>p.layer!=='base').sort((a,b)=>a.u0-b.u0)){ const dd=p.v0+p.d+F.door, l=r.molding[r.molding.length-1];
       if(l&&Math.abs(p.u0-l[1])<1&&l[2]===dd) l[1]=p.u1; else r.molding.push([p.u0,p.u1,dd]); }
   }

@@ -115,7 +115,7 @@ KD.draw2d=function(job,st){
       else s+=R(q,`fill="${low()}" class="ln2"`);
     }
     for(const r of job.runs){
-      for(const c of r.counters){ s+=R(KD.rectW(r,c.u0,c.u1,c.v0,c.v1),`fill="url(#ctr)" class="ln"`); }
+      for(const c of r.counters){ s+=R(KD.rectW(r,c.u0,c.u1,c.v0,c.v1),`fill="url(#ctr)" class="ln"`); if(r.ledge) s+=R(KD.rectW(r,c.u0,c.u1,0,r.ledge),`fill="#e9e4da" class="ln"`); } /* 보조대 = 상판 뒤 따로 놓는 선반 */
       for(const p of r.placed) if(p.layer==='base') s+=R(KD.rectW(r,p.u0,p.u1,p.v0,p.v0+p.d+S.door),`fill="none" stroke="#555" stroke-width="2.5"`);
       if(r.ledge&&r.counters.length){ const c=r.counters[r.counters.length-1], a=KD.L2W(r,r.counters[0].u0,r.ledge), e=KD.L2W(r,c.u1,r.ledge);
         s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${e[0]}" y2="${e[1]}" stroke="#555" stroke-width="4" stroke-dasharray="24 14"/>`; }
