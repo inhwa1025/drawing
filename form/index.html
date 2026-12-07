@@ -117,6 +117,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .tagm,.tagc{font:700 11.5px var(--font-ui);padding:2px 7px;border-radius:10px;color:#fff;margin-top:2px;white-space:nowrap}
 .tagm{background:#b3412f}.tagc{background:var(--warn)}
 .st .need{color:var(--warn);font-weight:700}
+.btn.pri.off{opacity:.45}
 .flash{outline:3px solid var(--warn) !important;outline-offset:2px;border-radius:6px}
 .confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 </style>
@@ -143,7 +144,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <div class="cfm" id="cfm" hidden></div>
     <div><div class="toast" id="toast"></div>
       <div class="acts" id="actsOut"><button class="btn" id="close" type="button">닫기</button><button class="btn pri" id="copy" type="button">복사하기</button></div>
-      <div class="acts" id="actsCfm" hidden><button class="btn" id="cfmBack" type="button">고치러 가기</button><button class="btn pri" id="cfmGo" type="button" disabled>확인했어요 · 보낼 내용 만들기</button></div>
+      <div class="acts" id="actsCfm" hidden><button class="btn" id="cfmBack" type="button">고치러 가기</button><button class="btn pri" id="cfmGo" type="button">확인했어요 · 보낼 내용 만들기</button></div>
       <div class="acts" id="actsIss" hidden><button class="btn pri" id="goFix" type="button">고치러 가기</button><button class="btn" id="sendAny" type="button">그래도 보내기</button></div></div>
   </div>
 </div>
@@ -1460,11 +1461,13 @@ function showConfirm(ack){ cfmAck=ack||null; const ws=S.walls.filter(w=>w.len||w
     +`<label class="who">확인한 사람<input id="cfmBy" type="text" value="${esc(S.person||'')}" placeholder="이름" autocomplete="name"></label>`;
   out.hidden=true; iss.hidden=true; cfm.hidden=false; document.getElementById('actsOut').hidden=true; document.getElementById('actsIss').hidden=true; document.getElementById('actsCfm').hidden=false;
   toast.textContent=''; sheet.hidden=false; cfm.scrollTop=0; cfmCheck(); }
-function cfmCheck(){ const ok=[...cfm.querySelectorAll('[data-cf]')].every(c=>c.checked)&&(document.getElementById('cfmBy')?.value||'').trim().length>0;
-  document.getElementById('cfmGo').disabled=!ok; }
+/* 폰: disabled 버튼은 이름 입력 후 키보드가 닫히는 순간 눌림이 무시돼 다음 화면으로 안 넘어감 (2026-12-07) → 버튼은 늘 눌리고, 누를 때 빠진 것을 알려줌 */
+function cfmMiss(){ const c=[...cfm.querySelectorAll('[data-cf]')].find(x=>!x.checked); if(c) return c.closest('label'); const by=document.getElementById('cfmBy'); return (by&&!by.value.trim())?by:null; }
+function cfmCheck(){ document.getElementById('cfmGo').classList.toggle('off',!!cfmMiss()); }
 cfm.addEventListener('input',cfmCheck); cfm.addEventListener('change',cfmCheck);
 document.getElementById('cfmBack').onclick=()=>{ sheet.hidden=true; };
-document.getElementById('cfmGo').onclick=()=>{ S.confirm={by:document.getElementById('cfmBy').value.trim(),at:nowStr()}; save(); cfm.hidden=true; document.getElementById('actsCfm').hidden=true; showOut(cfmAck); };
+document.getElementById('cfmGo').onclick=()=>{ const m=cfmMiss(); if(m){ toast.textContent=m.id==='cfmBy'?'확인한 사람 이름을 적어주세요.':'체크 3개를 모두 눌러주세요.'; toast.style.color='var(--bad,#c0392b)'; m.scrollIntoView({block:'center'}); m.classList.add('flash'); setTimeout(()=>m.classList.remove('flash'),2000); if(m.id==='cfmBy') m.focus(); return; }
+  toast.style.color=''; document.activeElement&&document.activeElement.blur&&document.activeElement.blur(); S.confirm={by:document.getElementById('cfmBy').value.trim(),at:nowStr()}; save(); cfm.hidden=true; document.getElementById('actsCfm').hidden=true; showOut(cfmAck); };
 document.getElementById('make').onclick=()=>{ const list=issues(); if(list.length) showIssues(list); else showConfirm(); };
 document.getElementById('close').onclick=()=>{ sheet.hidden=true; };
 sheet.addEventListener('click',e=>{ if(e.target===sheet) sheet.hidden=true; });
