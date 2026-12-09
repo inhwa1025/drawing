@@ -13,7 +13,7 @@ WR.DEF_SHOE={H:2280, top:80, base:200, D:350, fill:0}; // 신발장: base = 아�
 /* 락카장 (2026-12-09 수영장 스케치): 칸 300 × 7 = 2100 + 왼쪽 몰딩 20 + 오른쪽 EP 130 = 2250, 높이 1890 = 위 몰딩 20 + 칸 900 × 2단 + 아래 몰딩 70, 깊이 465.
  * 칸마다 단(rows)별로 문 1짝 + 열쇠(3D · 정면도만, 오더에는 안 씀) */
 WR.DEF_LOCKER={H:1890, top:20, base:70, D:465, fill:0, rows:2};
-WR.LOCKER_IN='락카장 (맨 위 칸 봉)';
+WR.LOCKER_IN='락카장 (칸마다 봉 + 아래 선반 150)'; WR.LOCKER_IN_OLD='락카장 (맨 위 칸 봉)'; // 예전 이름(2026-12-09 첫 데이터)은 새 구성으로 읽음
 WR.DOORS=['문 2짝','문 1짝','문 없음 (오픈)'];
 /* 내부 구성. 칸 몸통 높이 h 기준으로 선반(shelf) · 옷봉(rod) · 서랍(drawer) 위치를 만든다 (z = 몸통 바닥에서) */
 WR.INNER={
@@ -23,10 +23,12 @@ WR.INNER={
   '서랍 + 봉':       h=>[{k:'shelf',z:h-350},{k:'rod',z:h-410},{k:'shelf',z:620},{k:'drawer',z0:0,z1:200},{k:'drawer',z0:205,z1:405},{k:'drawer',z0:410,z1:610}],
   '선반장':          h=>{ const n=Math.max(3,Math.round(h/360)), out=[]; for(let i=1;i<n;i++) out.push({k:'shelf',z:Math.round(h*i/n)}); return out; },
   '신발장 선반':     h=>[{k:'shelf',z:Math.round(h/2)}], // 몸통을 절반으로 가르는 칸막이 1개 (덕산 스케치 2026-12-02)
-  '락카장 (맨 위 칸 봉)': (h,u)=>{ const n=(u&&u.rows)||2, out=[]; for(let k=1;k<n;k++) out.push({k:'shelf',z:Math.round(h*k/n),div:1}); out.push({k:'rod',z:h-70}); return out; }, // 단 나눔판 + 맨 위 칸 옷봉
+  '락카장 (칸마다 봉 + 아래 선반 150)': (h,u)=>{ const n=(u&&u.rows)||2, out=[]; /* 단마다: 위에 옷봉 + 바닥에서 150 위에 선반 (수영장 스케치, 2026-12-09) */
+    for(let k=0;k<n;k++){ const za=Math.round(h*k/n), zb=Math.round(h*(k+1)/n); if(k) out.push({k:'shelf',z:za,div:1}); out.push({k:'shelf',z:za+150,low:150}); out.push({k:'rod',z:zb-70}); } return out; },
   '빈칸 (메모 참고)': ()=>[]
 };
-WR.INNER_LIST=Object.keys(WR.INNER);
+WR.INNER['락카장 (맨 위 칸 봉)']=WR.INNER['락카장 (칸마다 봉 + 아래 선반 150)'];
+WR.INNER_LIST=Object.keys(WR.INNER).filter(k=>k!=='락카장 (맨 위 칸 봉)');
 /* 칸 나누기 (2026-12-02 덕산 안방 업자 스케치): 칸마다 위에서부터 구역 [{h, rod:'있음', sh:선반 수, dn:서랍 수, dh:서랍 높이}].
  * 높이를 비운 구역은 남는 높이를 나눠 가진다. 구역이 있으면 '내부 구성' 대신 이걸로 그린다 (예전 데이터는 그대로 INNER) */
 WR.ROD=['없음','있음'];
@@ -60,7 +62,7 @@ WR.fromForm=function(S){
   if(!num(S.H)) W.push(`전체 높이가 없어 ${D.H}으로 그렸어요.`);
   const units=[]; let x=fl; const bh0=H-top-base;
   (S.units||[]).filter(u=>num(u.w)).forEach((u,i)=>{ const w=num(u.w), d=WR.DOORS.includes(u.doors)?u.doors:(w>=700?'문 2짝':'문 1짝');
-    const n=d==='문 2짝'?2:d==='문 1짝'?1:0, inner=WR.INNER[u.in]?u.in:DI, secs=WR.secs(u,bh0);
+    const n=d==='문 2짝'?2:d==='문 1짝'?1:0, inner=u.in===WR.LOCKER_IN_OLD?WR.LOCKER_IN:WR.INNER[u.in]?u.in:DI, secs=WR.secs(u,bh0);
     if(!WR.INNER[u.in]&&!secs) W.push(`${i+1}번 칸(${w}) 내부 구성이 없어 '${DI}'으로 그렸어요.`);
     units.push({idx:i+1,w,x0:x,x1:x+w,n,rows,doors:d,hinge:u.h==='R'?'R':'L',inner,secs,label:secs?secs.map(WR.secText).join(' / '):inner}); x+=w; });
   const sum=x+fr, Wt=num(S.W)||sum;
@@ -318,7 +320,8 @@ WR.view3d=function(el){
         for(let k=1;k<zs.length;k++){ const a=zs[k-1], b=zs[k]; ftext(String(Math.round(b-a)),xd-50,z0+(a+b)/2,zi,Math.min(85,(b-a)*.2),{rot:Math.PI/2,c:'#111'}); } }
       else if(!j.lift) ftext(u.inner,cxu,z0+(big.z0+big.z1)/2-h*1.1,zi,Math.min(70,h*.35),{c:'#555',w:600});
       for(const p of WR.parts(u,bh)){ if(p.k==='drawer') ftext(`서랍 ${Math.round(p.h||p.z1-p.z0)}`,cxu,z0+(p.z0+p.z1)/2,j.D+8,Math.min(60,(p.z1-p.z0)*.4),{c:'#111'});
-        if(p.k==='rod') ftext('옷봉',cxu,z0+p.z-90,zi,70,{c:'#111'}); } }
+        if(p.k==='rod') ftext('옷봉',cxu,z0+p.z-90,zi,70,{c:'#111'});
+        if(p.low) ftext(String(p.low),u.x0+75,z0+p.z-p.low/2,zi,60,{c:'#111'}); /* 락카장 아래 선반 높이 */ } }
     // 깊이: 오른쪽 옆면 위에 (정면만 보이면 깊이를 모름 → 비스듬히 보는 시점 + 옆면 글자)
     { const xr=W+40, yy=H+60; ln([[xr,yy,0],[xr,yy,j.D+20]]); for(const zz of [0,j.D+20]) ln([[xr,yy-35,zz],[xr,yy+35,zz]]); ln([[W,H,0],[xr,yy,0]]); ln([[W,H,j.D+20],[xr,yy,j.D+20]]); /* 오른쪽 위 모서리에 깊이 치수 (앞에서 읽히게 글자는 정면) */
       ftext(`깊이 ${j.D}`,xr+200,yy+60,j.D+20,100,{c:'#111'}); }
@@ -359,7 +362,7 @@ WR.view3d=function(el){
 /* 락카장 예시: 수영장 스케치 (2026-12-09) — 칸 300 × 7, 2단, 왼쪽 몰딩 20 · 오른쪽 EP 130 */
 (function(KD){ KD.WR.EXAMPLE_LOCKER={v:1,kind:'wardrobe',type:'locker',company:'예시 업체',person:'',phone:'',site:'예시 (수영장 락카장)',room:'탈의실',date:'2026-12-09',
   W:'2250',H:'1890',top:'20',base:'70',D:'465',fl:'20',fr:'130',rows:'2',
-  units:Array.from({length:7},()=>({w:'300',doors:'문 1짝',in:'락카장 (맨 위 칸 봉)'})),
+  units:Array.from({length:7},()=>({w:'300',doors:'문 1짝',in:'락카장 (칸마다 봉 + 아래 선반 150)'})),
   fin:{door:'백색 무광',body:'백색',handle:'없음 (푸시)',etc:''},memo:''}; })(window.KD);
 
 /* 문짝 오더 · 고객용 묶음 (2026-11-30, 주방과 같은 흐름)
