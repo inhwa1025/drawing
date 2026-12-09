@@ -53,7 +53,7 @@ th{background:var(--soft)}
   <h1>주방 실측 양식 사용법</h1>
   <p class="lead">현장에서 잰 대로 장 목록만 적으면 3D · 3D 오더 · 문짝 오더가 자동으로 만들어져요. 처음이면 <b>1번 예시</b>만 봐도 충분해요. 헷갈리는 건 아래 항목을 눌러 보세요.</p>
   <nav>
-    <a href="#example">예시</a><a href="#wall">A벽 · B벽</a><a href="#corner">코너</a><a href="#ledge">보조대</a><a href="#tall">키큰장</a><a href="#width">장 폭 · 문 크기</a><a href="#height">높이</a><a href="#ep">EP · 깊이</a><a href="#send">보내기</a><a href="#wardrobe">붙박이장</a><a href="#shoe">신발장</a><a href="#check">자주 하는 실수</a>
+    <a href="#example">예시</a><a href="#wall">A벽 · B벽</a><a href="#corner">코너</a><a href="#ledge">보조대</a><a href="#tall">키큰장</a><a href="#width">장 폭 · 문 크기</a><a href="#height">높이</a><a href="#ep">EP · 깊이</a><a href="#send">보내기</a><a href="#wardrobe">붙박이장</a><a href="#shoe">신발장</a><a href="#locker">락카장</a><a href="#check">자주 하는 실수</a>
   </nav>
 </header>
 
@@ -274,7 +274,7 @@ th{background:var(--soft)}
 
 <section id="wardrobe">
   <h2><span class="n">W</span>붙박이장 · 신발장 양식</h2>
-  <p>붙박이장과 신발장은 <b>같은 양식</b>이에요. 양식 맨 위에서 <b>붙박이장 / 신발장</b>을 골라요 (신발장 주소: inhwa1025.github.io/drawing/shoe/).</p>
+  <p>붙박이장 · 신발장 · 락카장은 <b>같은 양식</b>이에요. 양식 맨 위에서 <b>붙박이장 / 신발장 / 락카장</b>을 골라요 (주소: inhwa1025.github.io/drawing/shoe/ · /locker/).</p>
   <ul>
     <li><b>칸</b>: 왼쪽부터 칸 폭(문이 차지하는 자리)과 문 수(1짝 · 2짝)를 적어요. 문 1짝은 그림의 문을 눌러 여는 방향(경첩)을 바꿔요.</li>
     <li><b>칸 나누기</b>: 칸 아래 <b>+ 칸 나누기</b>를 누르면 위에서부터 구역마다 <b>높이 · 봉 · 선반 개수 · 서랍 개수 · 서랍 높이</b>를 적어요. 마지막 구역 높이를 비우면 남는 만큼 자동이에요. 합계가 몸통과 다르면 빨갛게 떠요.</li>
@@ -300,6 +300,46 @@ th{background:var(--soft)}
     <li><b>몰딩</b>(지지대)은 바닥까지 내려와요. 왼쪽 · 오른쪽 폭을 적어요 (예: 95). 폭 합계 = 몰딩 + 칸들 + 몰딩 = 전체 폭.</li>
     <li>몸통 높이 = 전체 높이 − 몰딩 − 띄움 (예: 2280 − 80 − 200 = 2000). 업자가 "통 높이"라고 하는 게 이 몸통이에요 — 전체 높이와 헷갈리지 않게. 양식에 자동으로 나와요.</li>
     <li>칸이 두 개면(820 · 410) 칸을 두 줄로 적어요. 칸 사이는 칸막이로 나뉘어요. 안은 기본 <b>신발장 선반</b> = 몸통 가운데 칸막이 1개(2000이면 1000 · 1000). 서랍을 넣으려면 <b>칸 나누기</b>에서 위에서부터 적어요 (예: 820칸 아래 칸 맨 위에 서랍 = 1000 비움 / 140 서랍 1개 140 / 마지막 비움 → 860). 빈 구역도 그대로 칸이 돼요.</li>
+  </ul>
+  <a class="top" href="#top">↑ 맨 위로</a>
+</section>
+<section id="locker">
+  <h2><span class="n">L</span>락카장: 단 · 열쇠</h2>
+  <svg viewBox="0 0 900 760" role="img" aria-label="락카장 예시: 폭 2250 = 몰딩 20 + 칸 300 × 7 + EP 130, 높이 1890 = 위 몰딩 20 + 900 + 900 + 아래 몰딩 70, 깊이 465" style="width:100%;height:auto;background:#fff;border:1px solid #d5dadb;border-radius:10px">
+    <text x="450" y="50" text-anchor="middle" font-size="28" font-weight="800">전체 폭 2250 · 높이 1890 · 깊이 465</text>
+    <rect x="120" y="104" width="660" height="10" fill="#f4d9a8" stroke="#333" stroke-width="2"/><text x="450" y="96" text-anchor="middle" font-size="18" font-weight="700">위 몰딩 20</text>
+    <rect x="120" y="114" width="8" height="534" fill="#f4d9a8" stroke="#333" stroke-width="2"/><rect x="742" y="114" width="38" height="534" fill="#f4d9a8" stroke="#333" stroke-width="2"/>
+    <text x="761" y="380" font-size="20" font-weight="700" transform="rotate(-90 761 380)" text-anchor="middle">EP 130 (기둥)</text><text x="100" y="660" font-size="16" text-anchor="end">몰딩 20 →</text>
+    <rect x="130" y="116" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="202" cy="150" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <rect x="130" y="383" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="202" cy="417" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <text x="172" y="264" text-anchor="middle" font-size="24" font-weight="800">300</text>
+    <rect x="218" y="116" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="290" cy="150" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <rect x="218" y="383" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="290" cy="417" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <text x="260" y="264" text-anchor="middle" font-size="24" font-weight="800">300</text>
+    <rect x="306" y="116" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="378" cy="150" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <rect x="306" y="383" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="378" cy="417" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <text x="348" y="264" text-anchor="middle" font-size="24" font-weight="800">300</text>
+    <rect x="394" y="116" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="466" cy="150" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <rect x="394" y="383" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="466" cy="417" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <text x="436" y="264" text-anchor="middle" font-size="24" font-weight="800">300</text>
+    <rect x="482" y="116" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="554" cy="150" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <rect x="482" y="383" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="554" cy="417" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <text x="524" y="264" text-anchor="middle" font-size="24" font-weight="800">300</text>
+    <rect x="570" y="116" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="642" cy="150" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <rect x="570" y="383" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="642" cy="417" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <text x="612" y="264" text-anchor="middle" font-size="24" font-weight="800">300</text>
+    <rect x="658" y="116" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="730" cy="150" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <rect x="658" y="383" width="84" height="263" fill="#f3f3f1" stroke="#333" stroke-width="2.5"/><circle cx="730" cy="417" r="7" fill="#c9cdcf" stroke="#333" stroke-width="2"/>
+    <text x="700" y="264" text-anchor="middle" font-size="24" font-weight="800">300</text>
+    <rect x="120" y="648" width="660" height="21" fill="#f4d9a8" stroke="#333" stroke-width="2"/><text x="450" y="700" text-anchor="middle" font-size="18" font-weight="700">아래 몰딩 70</text>
+    <text x="104" y="250" text-anchor="end" font-size="20" font-weight="700">900</text><text x="104" y="518" text-anchor="end" font-size="20" font-weight="700">900</text>
+    <text x="450" y="735" text-anchor="middle" font-size="20" fill="#1d5c74">칸 300 × 7 = 2100 · 2단 → 문 14짝 (● = 열쇠)</text>
+  </svg>
+  <ul>
+    <li><b>전체 폭</b> = 왼쪽 몰딩 + 칸들 + 오른쪽 EP (예: 20 + 300 × 7 + 130 = 2250). 기둥 때문에 메우는 판은 <b>오른쪽 EP</b>에 적어요.</li>
+    <li><b>전체 높이</b> = 위 몰딩 + 몸통 + 아래 몰딩 (예: 20 + 1800 + 70 = 1890). <b>단</b>을 2로 고르면 몸통을 반씩(900 · 900) 나눠요.</li>
+    <li>칸 폭이 다 같으면 <b>같은 폭 칸 한 번에</b>에 폭 300 × 7을 넣고 <b>넣기</b>를 눌러요. 칸마다 단별로 <b>문 1짝 + 열쇠</b>가 달려요. 안은 맨 위 칸에 옷봉이 기본이에요.</li>
+    <li>열쇠는 고객용 3D와 정면도에만 보이고, 공장용 3D 오더 · 문짝 오더에는 안 나와요.</li>
   </ul>
   <a class="top" href="#top">↑ 맨 위로</a>
 </section>

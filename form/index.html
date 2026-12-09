@@ -128,7 +128,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <p class="lead">현장에서 체크만 하면 도면이 만들어져요. 다 쓰고 아래 <b>보낼 내용 만들기</b>를 눌러 카톡에 붙여넣어 주세요. 쓰던 내용은 이 폰에 자동 저장돼요.</p>
     <a class="guide" href="../guide/" target="_blank" rel="noopener">처음이면 사용법 보기 — 예시 · A벽 B벽 · 코너 · 키큰장 →</a>
     <div class="cats" aria-label="양식 종류">
-      <span class="cat on">주방 · 싱크대</span><a class="cat" href="../wardrobe/" style="text-decoration:none">붙박이장</a><a class="cat" href="wardrobe-form.html#shoe" style="text-decoration:none">신발장</a><span class="cat">락카장 (준비 중)</span><span class="cat">베란다장 (준비 중)</span>
+      <span class="cat on">주방 · 싱크대</span><a class="cat" href="../wardrobe/" style="text-decoration:none">붙박이장</a><a class="cat" href="../shoe/" style="text-decoration:none">신발장</a><a class="cat" href="../locker/" style="text-decoration:none">락카장</a><span class="cat">베란다장 (준비 중)</span>
     </div>
     <div class="tools" id="tools"></div>
   </header>
@@ -155,7 +155,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
  * 업자 피드백으로 가장 자주 바뀌는 파일. 새 색상/상판/가전/모듈 종류는 여기에 추가한다.
  * 양식(kitchen-form.html)의 선택지 이름과 글자 하나까지 같아야 연결된다. */
 (function(KD){
-KD.VERSION='0.27';
+KD.VERSION='0.28';
 
 /* 업자 기본 치수. 양식의 '기본 높이 · 깊이'가 있으면 그 값이 우선 */
 KD.DEFAULT_STD = {baseH:850, toe:100, upH:750, mold:60, ctrD:600, upD:300, ceil:2300};
