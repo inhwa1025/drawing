@@ -279,7 +279,13 @@ KD.view3d=function(host){
           const lo=r.placed.filter(p=>p.layer!=='upper'&&p.type!=='gap'), hi=r.placed.filter(p=>p.layer==='upper');
           // A벽(기준 벽)은 코너 쪽 끝까지 잰 길이로 (덕산 업자 2026-12-02: A 하부 · 상부 둘 다 2970. 꺾인 벽은 자기 장 길이 1810 · 1910)
           const ext=(a,e)=>{ if(r.kind==='main'){ if(job.runs.some(q=>q.kind==='right'&&q.placed.length)) e=r.len; if(job.runs.some(q=>q.kind==='left'&&q.placed.length)) a=0; } return [a,e]; };
-          if(lo.length){ const [a,e]=ext(Math.min(...lo.map(p=>p.u0)),Math.max(...lo.map(p=>p.u1))); chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}${r.ledgeShift?` (A 보조대 ${r.ledgeShift} 뺌)`:''}`,c:'#111'}]]),blkLo); }
+          if(lo.length){ let [a,e]=ext(Math.min(...lo.map(p=>p.u0)),Math.max(...lo.map(p=>p.u1))), cut=[];
+            /* 보조대는 장 총 길이에 넣지 않는다 (사용자 2026-12-17 삼오: A 하부 1550, 끝 100은 B 보조대 자리) */
+            if(r.kind==='main') for(const q of job.runs){ if(!q.ledge||!q.placed.length||(q.kind!=='right'&&q.kind!=='left')) continue;
+              if(q.kind==='right'&&e>=r.len-1){ const e0=Math.max(...lo.map(p=>p.u1)); if(e0<=r.len-q.ledge+1){ e=e0; } } /* 글자는 '하부 1550'만: 괄호까지 쓰면 꺾인 벽 장에 가려짐. 보조대 100은 보조대 글자로 따로 보임 */
+              if(q.kind==='left'&&a<=1){ const a0=Math.min(...lo.map(p=>p.u0)); if(a0>=q.ledge-1){ a=a0; } } }
+            if(r.ledgeShift) cut.push(`A 보조대 ${r.ledgeShift} 뺌`);
+            chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}${cut.length?` (${cut.join(' · ')})`:''}`,c:'#111'}]]),blkLo); }
           if(hi.length){ const [a,e]=ext(Math.min(...hi.map(p=>p.u0)),Math.max(...hi.map(p=>p.u1))), vv=S.upD+S.door+160;
             chain(r,[a,e],vv,S.ceil+40,'air',S.upZ1,new Map([[Math.round(a)+'-'+Math.round(e),{t:`상부 ${Math.round(e-a)}`,c:'#111'}]]),null); } }
         if(!r0){ r0=r; f0=front; } }
