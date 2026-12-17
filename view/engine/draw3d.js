@@ -240,15 +240,21 @@ KD.view3d=function(host){
       const ln=(pts)=>dimLine(pts,dimMat);
       // 벽을 따라가는 치수 줄. 'air' = 벽 앞 공중(상부 위), 'floor' = 바닥 위
       // blk = 첫 벽 바닥 치수 구역(장 + 치수 줄). 다른 벽의 바닥 치수는 그 안에 선 · 숫자를 그리지 않는다 → 코너에서 숫자가 겹치지 않게 (2026-12-01)
-      const inBlk=(r,u,v,blk)=>{ if(!blk) return false; const q=KD.L2W(r,u,v); return q[0]>blk.x&&q[0]<blk.x+blk.w&&q[1]>blk.y&&q[1]<blk.y+blk.h; };
+      const inBlk=(r,u,v,blk)=>{ if(!blk) return false; if(Array.isArray(blk)) return blk.some(b=>inBlk(r,u,v,b)); const q=KD.L2W(r,u,v); return q[0]>blk.x&&q[0]<blk.x+blk.w&&q[1]>blk.y&&q[1]<blk.y+blk.h; };
       const chain=(r,us,v,z,mode,ext,ov,blk)=>{ us=[...new Set(us.map(Math.round))].sort((a,b)=>a-b); if(us.length<2) return;
         { let a=null; for(let u=us[0];u<=us[us.length-1]+5;u+=10){ const uu=Math.min(u,us[us.length-1]), out=!inBlk(r,uu,v,blk);
             if(out&&a===null) a=uu; if((!out||uu===us[us.length-1])&&a!==null){ if(uu>a) ln([W3(r,a,v,z),W3(r,uu,v,z)]); a=null; } if(uu===us[us.length-1]) break; } }
         for(const u of us){ if(inBlk(r,u,v,blk)) continue; if(mode==='air') ln([W3(r,u,v,ext),W3(r,u,v,z+40)]); else ln([W3(r,u,ext,z),W3(r,u,v+40,z)]);
           ln(mode==='air'?[W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]:[W3(r,u-22,v-22,z),W3(r,u+22,v+22,z)]); }
         let s=0; for(let i=0;i<us.length-1;i++){ let w=us[i+1]-us[i], o=ov&&ov.get(us[i]+'-'+us[i+1]), t=o?o.t:String(w), sm=w<170&&!o, lift=sm&&(s++%2)?95:0, um=(us[i]+us[i+1])/2;
-          if(!t) continue; if(inBlk(r,um,v,blk)){ /* 가운데가 첫 벽 구역 안이면 보이는 쪽 가운데로 (덕산 B벽 1810이 안 보이던 문제 2026-12-02) */ let a=null,e=null; for(let x=us[i];x<=us[i+1];x+=10) if(!inBlk(r,x,v,blk)){ if(a===null) a=x; e=x; } if(a===null||e-a<300) continue; um=(a+e)/2; }
-          ftext(r,t,um,v+(mode==='floor'?4:2),z+66+lift+(sm?0:6),o&&o.small?50:sm?60:130,o&&o.c?{c:o.c,w:800}:{c:"#111",w:800}); } };
+          if(!t) continue; let hh=o&&o.small?50:sm?60:130;
+          /* 글자 가운데나 양 끝이 다른 벽 장 구역에 걸리면 보이는 구간 중 가장 긴 곳 가운데로, 좁으면 글자를 줄임
+             (덕산 B벽 1810 2026-12-02, 삼오 A벽 하부 1650이 B벽 하부장에 가리던 문제 2026-12-17) */
+          if(blk){ const tw=hh*nw(t)+40, hit=x=>inBlk(r,x,v,blk), full=Array.isArray(blk); /* 배열 = 다른 벽 장 자리(A벽용): 글자 양 끝까지 피함. 하나 = 첫 벽 치수 구역(B벽용): 예전처럼 가운데만 */
+            if(hit(um)||(full&&(hit(um-tw/2)||hit(um+tw/2)))){ let best=null,a=null;
+              for(let x=us[i];x<=us[i+1]+5;x+=10){ const xx=Math.min(x,us[i+1]); if(hit(xx)) a=null; else { if(a===null) a=xx; if(!best||xx-a>best[1]-best[0]) best=[a,xx]; } if(xx===us[i+1]) break; }
+              if(!best||best[1]-best[0]<300) continue; um=(best[0]+best[1])/2; if(full) hh=Math.max(90,Math.min(hh,(best[1]-best[0]-40)/nw(t))); } }
+          ftext(r,t,um,v+(mode==='floor'?4:2),z+66+lift+(sm?0:6),hh,o&&o.c?{c:o.c,w:800}:{c:"#111",w:800}); } };
       // 3D 오더 (v0.26, 2026-12-02): 업자 요청 = 손 실측도처럼 장마다 폭(평면도 숫자)을 앞면 가운데에 크게. 문짝 가로×세로는 문짝 오더에만.
       // 남기는 치수: 장 폭(하부 · 상부 · 키큰장), EP · 휠라 폭(세로), 벽 전체 길이(바닥), 높이
       const nw=s=>[...String(s)].reduce((a,ch)=>a+(/[0-9]/.test(ch)?.6:1),0); // 글자 폭(글자 높이 배수)
@@ -266,11 +272,14 @@ KD.view3d=function(host){
           const name=p.fridge?'냉장고 자리':L==='tall'?String(p.label||'').replace(/ \(.*\)/,''):'';
           if(name) ftext(r,name,u,fv,zm-h*.9,Math.min(64,p.w/6),{c:'#2f3d42',w:700}); }
         const blk=r0?(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))(KD.rectW(r0,(r0.range||[0])[0]-50,(r0.range||[0,r0.len])[1]+50,-150,f0+420)):null;
+        /* 기준 벽(A) 하부 길이는 코너 끝까지 재므로, 꺾인 벽 하부장이 앞을 가리는 구간은 피해서 글자를 둔다 (삼오 2026-12-17) */
+        const frontOf=q=>{ let f=0; for(const p of q.placed){ if(p.type==='gap'||(p.layer||'base')==='upper') continue; f=Math.max(f,p.fridge?p.v0+p.fridge.d:p.v0+p.d+S.door); } return f; };
+        const blkLo=r.kind==='main'?job.runs.filter(q=>q!==r&&q.placed.some(p=>p.layer!=='upper'&&p.type!=='gap')).map(q=>(x=>({x:x.x,y:x.y,w:x.w,h:x.h}))(KD.rectW(q,(q.range||[0])[0]-50,(q.range||[0,q.len])[1]+50,-150,frontOf(q)+50))):blk;
         { /* 벽마다 하부 · 상부 총 길이 (2026-12-02 덕산: A 보조대 때문에 B 하부 1810 · 상부 1910처럼 다를 수 있음) */
           const lo=r.placed.filter(p=>p.layer!=='upper'&&p.type!=='gap'), hi=r.placed.filter(p=>p.layer==='upper');
           // A벽(기준 벽)은 코너 쪽 끝까지 잰 길이로 (덕산 업자 2026-12-02: A 하부 · 상부 둘 다 2970. 꺾인 벽은 자기 장 길이 1810 · 1910)
           const ext=(a,e)=>{ if(r.kind==='main'){ if(job.runs.some(q=>q.kind==='right'&&q.placed.length)) e=r.len; if(job.runs.some(q=>q.kind==='left'&&q.placed.length)) a=0; } return [a,e]; };
-          if(lo.length){ const [a,e]=ext(Math.min(...lo.map(p=>p.u0)),Math.max(...lo.map(p=>p.u1))); chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}${r.ledgeShift?` (A 보조대 ${r.ledgeShift} 뺌)`:''}`,c:'#111'}]]),blk); }
+          if(lo.length){ const [a,e]=ext(Math.min(...lo.map(p=>p.u0)),Math.max(...lo.map(p=>p.u1))); chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}${r.ledgeShift?` (A 보조대 ${r.ledgeShift} 뺌)`:''}`,c:'#111'}]]),blkLo); }
           if(hi.length){ const [a,e]=ext(Math.min(...hi.map(p=>p.u0)),Math.max(...hi.map(p=>p.u1))), vv=S.upD+S.door+160;
             chain(r,[a,e],vv,S.ceil+40,'air',S.upZ1,new Map([[Math.round(a)+'-'+Math.round(e),{t:`상부 ${Math.round(e-a)}`,c:'#111'}]]),null); } }
         if(!r0){ r0=r; f0=front; } }
