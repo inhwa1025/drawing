@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>붙박이장 도면 생성기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 붙박이장 생성기: 양식(#DATA kind:'wardrobe')을 붙여넣으면 3D · 정면 · 내부 · 평면 · 문짝 목록 */
+:root{--bg:#e9edee;--panel:#fff;--ink:#1b2427;--muted:#5a676c;--line:#d0d7d9;--field:#f6f8f8;--accent:#1d5c74;--accent-ink:#fff;--ok:#2e7a4b;--warn:#a85a07;--err:#b3261e;--paper:#fbfaf6;
+  --font-ui:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;--font-num:'IBM Plex Mono',ui-monospace,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#12181a;--panel:#1a2225;--ink:#e4e9ea;--muted:#9aa7ac;--line:#2c383c;--field:#222c2f;--accent:#6fb4cd;--accent-ink:#0c1a1f;--ok:#6cc08a;--warn:#e3a457;--err:#f08a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12181a;--panel:#1a2225;--ink:#e4e9ea;--muted:#9aa7ac;--line:#2c383c;--field:#222c2f;--accent:#6fb4cd;--accent-ink:#0c1a1f;--ok:#6cc08a;--warn:#e3a457;--err:#f08a80;color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:var(--font-ui);font-size:14px;line-height:1.55}
+.app{max-width:1360px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));display:grid;gap:14px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:22px}.sub{color:var(--muted);font-size:13px;margin:0}
+h2{margin:0 0 8px;font-size:15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+textarea{width:100%;box-sizing:border-box;min-height:70px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font:13px var(--font-ui);padding:8px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-content:start}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;min-height:38px;padding:0 14px;font:600 13.5px var(--font-ui);cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.msg{font-size:13px;margin-top:6px;min-height:1.2em}.msg.ok{color:var(--ok)}.msg.err{color:var(--err)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+@media (max-width:960px){.work{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);align-items:center}
+.tab{appearance:none;border:0;background:none;color:var(--muted);font:500 14px var(--font-ui);padding:12px 16px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs .sp{flex:1}.tabs .btn{margin-right:8px;min-height:32px}
+.view{height:clamp(360px,66vh,760px);position:relative}
+#v3d canvas{display:block;width:100%;height:100%}
+#sheet{background:var(--paper);overflow:auto}#sheet svg{display:block;width:100%;height:100%}
+.o3{position:absolute;right:10px;top:10px}
+aside{display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:6px}.lbl{font-size:12px;color:var(--muted);margin:8px 0 4px}
+.chip{appearance:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;color:var(--ink);font:500 12px var(--font-ui);padding:5px 9px 5px 5px;border-radius:4px;cursor:pointer}
+.chip.t{padding-left:9px}.chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.dot{width:18px;height:18px;border-radius:3px;border:1px solid rgba(0,0,0,.25)}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.checks li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;font-size:13px}
+.pill{font:600 11px var(--font-ui);padding:1px 7px;border-radius:10px;color:#fff;margin-top:2px;white-space:nowrap}
+.pill.ok{background:var(--ok)}.pill.warn{background:var(--warn)}.pill.bad{background:#b3412f}
+.fix{display:block;color:var(--muted);font-size:12px}
+.issues{border-color:var(--warn)}.ck{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500;font-size:12px}
+td.n{font-family:var(--font-num);text-align:right}
+.ord{padding:16px;overflow:auto;height:100%;box-sizing:border-box;background:var(--panel)}
+.tmp{color:var(--warn);font-weight:600}
+</style>
+
+<div class="app">
+  <header><div><h1 id="ttl">붙박이장 도면 생성기</h1><p class="sub">업자가 보낸 붙박이장 양식을 붙여넣으면 3D · 정면도 · 내부도 · 평면도 · 문짝 목록이 나와요. 주방 양식은 <a href="index.html">주방 생성기</a>로.</p></div><span class="sub" id="ver"></span></header>
+  <section class="card"><div class="in"><textarea id="paste" placeholder="카톡 메시지 전체를 붙여넣으세요. 맨 아래 #DATA 줄이 꼭 있어야 해요."></textarea>
+    <div class="btns"><button class="btn pri" id="go" type="button">도면 만들기</button><button class="btn" id="ex" type="button">예시 (손스케치)</button></div></div><div class="msg" id="msg"></div></section>
+  <div class="work">
+    <section class="stage">
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="view" id="v3d"><button class="btn o3" id="openBtn" type="button">문 닫기</button></div>
+      <div class="view" id="sheet" hidden></div>
+    </section>
+    <aside>
+      <div class="card issues" id="issueCard" hidden><h2 id="issueH">양식에서 빠진 정보</h2><ul class="checks" id="issues"></ul>
+        <label class="ck"><input type="checkbox" id="notesOn" checked><span>도면(고객용)에 참고사항 표시</span></label></div>
+      <div class="card"><h2>고객에게 보내기</h2><p class="sub">파일: 3D · 3D 오더 · 문짝 오더 3장을 한 번에 저장해요. 링크: 고객이 3D를 돌려보고 색을 바꿔볼 수 있고, 업체가 문짝 오더를 고치고 확인하는 주소예요.</p>
+        <div class="btns" style="margin-top:8px"><button class="btn pri" id="pdf" type="button">고객용 PDF</button><button class="btn" id="long" type="button">카톡용 긴 이미지</button><button class="btn" id="share" type="button">고객용 3D 링크</button><button class="btn" id="editForm" type="button" title="지금 내용이 채워진 양식을 열어요. 바뀐 칸만 고쳐서 다시 보내면 돼요">양식에서 고치기</button></div>
+        <input id="shareUrl" readonly hidden aria-label="고객용 링크" style="width:100%;box-sizing:border-box;min-height:34px;margin-top:8px;border:1px solid var(--line);border-radius:5px;background:var(--field);color:var(--ink);font:12px var(--font-num);padding:0 8px">
+        <label class="ck" style="margin-top:8px"><input type="checkbox" id="recOn" checked><span>만들 때마다 업체 페이지에 기록 남기기</span></label><div class="msg" id="dmsg"></div></div>
+      <div class="card"><h2>색 · 손잡이</h2>
+        <div class="lbl">문 · 몰딩 · 휠라</div><div class="row" id="doorRow"></div>
+        <div class="lbl">속장 (안쪽)</div><div class="row" id="bodyRow"></div>
+        <div class="lbl">손잡이</div><div class="row" id="hdlRow"></div></div>
+      <div class="card"><h2>자동 검사</h2><ul class="checks" id="checks"></ul></div>
+    </aside>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="../view/engine/catalog.js?v=202612171848"></script>
+<script src="../view/engine/convert.js?v=202612171848"></script>
+<script src="../view/engine/pack.js?v=202612171848"></script>
+<script src="../view/engine/doors.js?v=202612171848"></script>
+<script src="../view/engine/wardrobe.js?v=202612171848"></script>
+<script src="../view/engine/reopen.js?v=202612171848"></script>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const WR=KD.WR; let isExample=false, job=null, st=null, view=(location.hash.slice(1)||'3d'), v3=null;
+$('ver').textContent='엔진 v'+KD.VERSION;
+try{ v3=WR.view3d($('v3d')); }catch(e){ v3=null; }
+function load(S){
+  if(S.kind!=='wardrobe'){ $('msg').className='msg err'; $('msg').innerHTML='주방 양식이에요. <a href="index.html">주방 생성기</a>에 붙여넣어 주세요.'; return false; }
+  try{ job=WR.fromForm(S); }catch(e){ $('msg').className='msg err'; $('msg').textContent=e.message; return false; }
+  st={...job.opts}; isExample=S===WR.EXAMPLE; if(v3) v3.build(job,st); renderAll(); return true;
+}
+$('go').onclick=async()=>{ try{
+  // 고객 링크(…/view/wardrobe.html#z=…)를 붙여넣으면 업체가 고친 문 크기 · 업체 확인 · 고른 색까지 불러온다
+  const lm=$('paste').value.match(/#([zj]=[A-Za-z0-9_-]+)/); if(lm&&!/#DATA/.test($('paste').value)){ const d=await KD.decodeShare('#'+lm[1]); if(!d||!d.S) throw new Error('링크를 읽지 못했어요.');
+    if(load(d.S)){ Object.assign(st,d.st||{}); if(v3) v3.build(job,st); view='doors'; renderAll(); const o=WR.order(job,st), c=KD.orderConfirm(job,o); $('msg').className='msg ok'; $('msg').textContent=`${job.meta.site} 고객 링크를 불러왔어요. 고친 문 ${o.edited.length}개 · ${c.ok?`업체 확인 ✓ ${c.by} ${c.at}`:c.by?'업체 확인 뒤 바뀜':'업체 확인 전'}`; } return; }
+  const S=KD.parsePaste($('paste').value); if(load(S)){ $('msg').className='msg ok'; $('msg').textContent=`${job.meta.site}${S.rev>1?` 수정본 ${S.rev}`:''} 도면을 만들었어요.${job.issues.length?` 양식에서 빠진 정보 ${job.issues.length}개 — 오른쪽에 처리 내용이 있어요.`:''}`; } }catch(e){ $('msg').className='msg err'; $('msg').textContent=e.message; } };
+$('ex').onclick=()=>{ load(WR.EXAMPLE); $('msg').className='msg'; $('msg').textContent='예시(업자 손스케치)를 불러왔어요.'; };
+const TABS=[['3d','3D'],['o3d','3D 오더'],['front','정면도'],['inside','내부도'],['plan','평면도'],['doors','문짝 오더']];
+function renderTabs(){ $('tabs').innerHTML=TABS.map(([k,l])=>`<button class="tab" role="tab" type="button" data-v="${k}" aria-selected="${k===view}">${l}</button>`).join('')+'<span class="sp"></span><button class="btn" id="save" type="button">이 화면 이미지</button>'; $('save').onclick=saveView; }
+$('tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return; view=b.dataset.v; renderTabs(); show(); });
+function show(){ const is3=view==='3d'||view==='o3d'; $('v3d').hidden=!is3; $('sheet').hidden=is3; if(v3&&is3) v3.setPlain(view==='o3d'); $('openBtn').hidden=view==='o3d';
+  if(view==='front'||view==='inside') $('sheet').innerHTML=WR.elev(job,st,view);
+  else if(view==='plan') $('sheet').innerHTML=WR.plan(job,st);
+  else if(view==='doors'){ $('sheet').innerHTML='<div id="oui" style="padding:12px"></div>'; KD.orderUI($('oui'),{job,st,S:job.src,api:WR.api}); } }
+function chips(){ const mk=(html,on,cb,cls='chip')=>{ const b=document.createElement('button'); b.className=cls; b.type='button'; b.setAttribute('aria-pressed',on); b.innerHTML=html; b.onclick=cb; return b; };
+  $('doorRow').replaceChildren(...Object.entries(KD.FIN).map(([k,f])=>mk(`<span class="dot" style="background:${f.color}"></span>${f.name}`,st.door===k,()=>{st.door=k;update();})));
+  $('bodyRow').replaceChildren(...Object.entries(WR.BODY).map(([k,f])=>mk(`<span class="dot" style="background:${f.color}"></span>${f.name.replace(' (속장)','')}`,st.body===k,()=>{st.body=k;update();})));
+  $('hdlRow').replaceChildren(...Object.entries(KD.HANDLE_NAME).map(([k,n])=>mk(n,st.handle===k,()=>{st.handle=k;update();},'chip t'))); }
+function side(){ chips();
+  const is=job.issues; $('issueCard').hidden=!is.length;
+  if(is.length){ const m=is.filter(x=>x.lvl==='must').length, ack=Array.isArray(job.src.ack);
+    $('issueH').textContent=`양식에서 빠진 정보 ${is.length}개${m?` (꼭 ${m})`:''}${ack?' · 업자가 보고 보냄':''}`;
+    $('issues').innerHTML=is.map(x=>`<li><span class="pill ${x.lvl==='must'?'bad':'warn'}">${x.lvl==='must'?'꼭':'확인'}</span><span>${esc(x.msg)}<span class="fix">→ ${esc(x.fix)}</span></span></li>`).join(''); }
+  const c=[]; const d=job.W-job.sum; c.push({ok:d===0,t:`${job.nameL||'휠라'} ${job.fl} + 칸 ${job.sum-job.fl-job.fr} + ${job.nameR||'휠라'} ${job.fr} = ${job.sum} / 전체 ${job.W}${d?` → ${d>0?d+' 남음':(-d)+' 넘침'}`:''}`});
+  c.push({ok:job.top+job.bodyH+job.base===job.H,t:`몰딩 ${job.top} + 몸통 ${job.bodyH} + ${job.nameB||'걸레받이'} ${job.base} = 높이 ${job.H}`});
+  for(const d of WR.doors(job)) if(d.W>600){ c.push({ok:false,t:`${d.no} 문 폭 ${d.W} — 600 넘음 (처짐 · 2짝 검토)`}); }
+  for(const w of job.warnings) c.push({ok:false,t:w});
+  $('checks').innerHTML=c.map(x=>`<li><span class="pill ${x.ok?'ok':'warn'}">${x.ok?'정상':'확인'}</span><span>${esc(x.t)}</span></li>`).join(''); }
+function renderAll(){ $('ttl').textContent=`${job.meta.site}${job.meta.room?' · '+job.meta.room:''} ${job.typeName}`; renderTabs(); side(); show(); }
+function update(){ if(v3) v3.build(job,st); side(); show(); }
+$('notesOn').onchange=e=>{ st.notes=e.target.checked; show(); };
+$('openBtn').onclick=()=>{ if(!v3) return; v3.setOpen(!v3.isOpen()); $('openBtn').textContent=v3.isOpen()?'문 닫기':'문 열기'; };
+
+/* 저장: 고객용 묶음은 엔진(WR.packFile)이 만든다. 고객 링크 · 문짝 오더 탭과 같은 내용 */
+async function saveBlob(blob,name){
+  
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); return '저장했어요. 다운로드 폴더를 확인하세요.'; }
+const base=()=>job.meta.site.replace(/[\\/:*?"<>|()]/g,'').trim()||'현장';
+async function deliver(kind){ const m=$('dmsg'); m.className='msg'; m.textContent='만드는 중…';
+  try{ const {blob,name}=await WR.packFile(job,st,v3,kind); m.className='msg ok'; m.textContent=await saveBlob(blob,name); try{ m.textContent+=await addRecord(); }catch(e2){} }catch(e){ console.error(e); m.className='msg err'; m.textContent=e.message||'저장하지 못했어요.'; } }
+$('pdf').onclick=()=>deliver('pdf'); $('long').onclick=()=>deliver('long');
+$('editForm').onclick=async()=>{ if(!job) return; const m=$('dmsg');
+  try{ const u=KD.RO.url(job.src,await KD.RO.enc(KD.RO.clean(job.src))); const w=window.open(u,'_blank','noopener');
+    $('shareUrl').value=u; $('shareUrl').hidden=false; m.className='msg ok'; m.textContent=w?'양식을 새 창으로 열었어요. 바뀐 칸만 고쳐서 다시 보내세요.':'새 창이 막혔어요. 아래 주소를 복사해 열어 주세요.'; }
+  catch(e){ m.className='msg err'; m.textContent='양식 주소를 만들지 못했어요. ('+(e&&e.message||e)+')'; } };
+$('share').onclick=async()=>{ const m=$('dmsg');
+  try{ const url=await KD.shareLink(job.src,st); $('shareUrl').value=url; $('shareUrl').hidden=false;
+    let ok=false; try{ await Promise.race([navigator.clipboard.writeText(url),new Promise((_,no)=>setTimeout(()=>no(new Error('clipboard timeout')),1500))]); ok=true; }catch(e){ $('shareUrl').select(); try{ ok=document.execCommand('copy'); }catch(e2){} }
+    m.className='msg ok'; m.textContent=(ok?'고객용 링크를 복사했어요. 카톡에 붙여넣으면 돼요.':'아래 링크를 길게 눌러 복사해 주세요.'); try{ m.textContent+=await addRecord(); }catch(e){ console.warn(e); } }
+  catch(e){ m.className='msg err'; m.textContent='링크를 만들지 못했어요. ('+(e&&e.message||e)+')'; } };
+/* 업체 페이지 기록 (주방 생성기와 같은 형식, kind:'wardrobe') */
+const recDone=new Set();
+/* 공개 사이트(/gen/)에서는 업체 기록을 기본으로 끔: 업자 PC에 기록 파일이 받아지지 않게. 내 PC는 주소에 ?rec=1 한 번 열면 계속 켜짐(?rec=0 끔) (2026-12-17) */
+if(/\/gen\//.test(location.pathname)){ let on=false; try{ if(/[?&]rec=1/.test(location.search)) localStorage.setItem('kd-rec','1'); if(/[?&]rec=0/.test(location.search)) localStorage.removeItem('kd-rec'); on=localStorage.getItem('kd-rec')==='1'; }catch(e){} $('recOn').checked=on; $('recOn').closest('label').hidden=!on; }
+const IS_PHONE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+async function addRecord(){
+  if(!job||isExample||!$('recOn').checked) return '';
+  // 폰에서는 파일 저장이 fetch 오류를 내고, 저장돼도 PC 다운로드 폴더로 오지 않는다 → 기록은 PC에서만
+  if(IS_PHONE) return ' (폰에서는 업체 페이지 기록을 건너뛰어요)';
+  const o=WR.order(job,st), link=await KD.shareLink(job.src,st), sig=job.meta.site+'|'+link; if(recDone.has(sig)) return '';
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  const r={type:'kd-record',v:1,id:d.getTime().toString(36)+Math.random().toString(36).slice(2,6),at:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`,
+    kind:'wardrobe',company:(job.meta.company||'').trim(),site:job.meta.site+(job.meta.room?' '+job.meta.room:''),shape:'',date:job.meta.date||'',rev:job.src.rev||1,
+    fin:`문 ${KD.FIN[st.door].name} · 속장 ${WR.BODY[st.body].name.replace(' (속장)','')}`,link,
+    order:{totals:o.totals,groups:o.groups.map(g=>({W:g.W,H:g.H,qty:g.qty,kind:g.kind,finish:g.finish})),edited:o.edited.map(x=>x.no)},
+    formOK:job.src.confirm||null, orderOK:(c=>c.ok?{by:c.by,at:c.at,sig:c.sig}:null)(KD.orderConfirm(job,o))};
+  if(!r.company) return ' (업체명이 없어 업체 페이지 기록은 건너뛰었어요)';
+  const msg=await saveBlob(new Blob([JSON.stringify(r)],{type:'application/json'}),`kd-record_${KD.fileBase(job)}_${d.getTime()}.json`);
+  if(!/저장했어요/.test(msg)) return ''; recDone.add(sig); return ' 업체 페이지 기록도 저장했어요.'; }
+async function saveView(){ const m=$('dmsg'); try{ let c; if(view==='3d'||view==='o3d'){ if(!v3) return; c=v3.capture(2400,1500); } else if(view==='doors'){ c=await KD.svgToCanvas(WR.orderPage(job,st,WR.order(job,st),{}),2100); } else c=await KD.svgToCanvas($('sheet').innerHTML,2400);
+  m.className='msg ok'; m.textContent=await saveBlob(await new Promise(r=>c.toBlob(r,'image/png')),`${base()}_${job.typeName}_${view}.png`); }catch(e){ m.className='msg err'; m.textContent='저장하지 못했어요.'; } }
+
+/* 주방 생성기에서 붙박이장 양식을 넘겨받음 */
+let handed=null; try{ handed=localStorage.getItem('kd-wardrobe-handoff'); localStorage.removeItem('kd-wardrobe-handoff'); }catch(e){}
+if(handed){ $('paste').value=handed; $('go').click(); } else load(WR.EXAMPLE);
+</script>
