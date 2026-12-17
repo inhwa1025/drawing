@@ -115,7 +115,8 @@ KD.doorOrder=function(job,st,opt={}){
       if(d.kind==='문'&&d.W>R.maxDoorW) warnings.push(`${d.no} 문 한 짝 폭 ${fmt(d.W)} — ${R.maxDoorW} 넘음 (처짐 · 2짝 검토)`);
       if(d.W<=50||d.H<=50) warnings.push(`${d.no} 크기가 너무 작아요 (${fmt(d.W)} × ${fmt(d.H)})`);
       if(d.layer==='tall'&&R.tall.unconfirmed) warnings.push(`${d.no} 키큰장 문 — 키큰장 공제 기준은 아직 업자 확인 전이에요`); }
-    if(r.baseSum!==r.len&&!(r.kind==='main'&&job.runs.some(x=>x.ownsCorner))) warnings.push(`${r.id}면 하부 칸 합계 ${r.baseSum} / 벽 ${r.len} (${r.len-r.baseSum>0?r.len-r.baseSum+' 남음':(r.baseSum-r.len)+' 넘침'})`);
+    const rt=job.runs.find(x=>x.kind==='right'), openOK=r.src.endR==='오픈'&&r.baseSum<r.len&&r.upperSum&&Math.abs(r.upperEnd-r.baseSum)<=1, ledgeOK=r.kind==='main'&&rt&&rt.ledge&&r.len-r.baseSum===rt.ledge;
+    if(r.baseSum!==r.len&&!openOK&&!ledgeOK&&!(r.kind==='main'&&job.runs.some(x=>x.ownsCorner))) warnings.push(`${r.id}면 하부 칸 합계 ${r.baseSum} / 벽 ${r.len} (${r.len-r.baseSum>0?r.len-r.baseSum+' 남음':(r.baseSum-r.len)+' 넘침'})`);
     walls.push({run:r,rows:wr}); rows.push(...wr);
   }
   const edited=rows.filter(d=>d.edited);

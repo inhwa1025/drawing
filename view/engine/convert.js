@@ -80,6 +80,12 @@ KD.fromForm=function(S){
   // 예: B벽 1910, A 보조대 100 → B 하부 1190 + 600 + 20 = 1810, B 상부 1910. 코너장 막힘 · 문 크기는 그대로
   if(A.ledge&&right&&right.ownsCorner){ right.startU=A.ledge; right.ledgeShift=A.ledge; }
   if(A.ledge&&left&&left.ownsCorner) left.ledgeShift=A.ledge;
+  // A벽이 코너장을 가지면 꺾인 벽 하부는 A벽 상판 깊이 다음부터 놓인다 (2026-12-17 삼오르네상스: B 하부 1850을 코너 600 빼고 적음 → 600~2450, 쿡탑이 후드 밑).
+  // 예전 방식(꺾인 벽 첫 칸에 '코너장 600'이나 빈칸을 적음)은 그 칸이 자리를 차지하므로 그대로 0부터
+  if(right&&!right.ownsCorner&&isCorner(aEnd.R)&&aGap>=-1&&aGap<=right.ledge+60){ const l=baseOf(right), t0=l[0]&&(KD.BASE_TYPES[l[0].t]||{}).type, s=sumW(l);
+    if(l.length&&t0!=='corner'&&t0!=='gap'){
+      if(A.ctrD+s<=right.len+30){ right.startU=A.ctrD; right.cornerStart=A.ctrD; }
+      else W.push(`${right.id}벽 하부 ${s}이 코너의 A벽 하부장(깊이 ${A.ctrD})과 겹쳐요. 코너 ${A.ctrD}을 빼고 적었는지 확인하세요.`); } }
   // 상부도 같다: A벽 상부가 코너 쪽에서 상부장 깊이(300~320)만큼 비면 꺾인 벽 코너 쪽 첫 상부장이 코너장 (앞 320 막힘)
   const upOf=r=>(r.src.upper||[]).filter(m=>num(m.w)), uGap=A.len-sumW(upOf(A)), autoCornerUp=new Set();
   const upNear=uGap>=STD.upD-10&&uGap<=STD.upD+F.door+10;
@@ -99,7 +105,7 @@ KD.fromForm=function(S){
   for(const r of runs){
     const bodyD=r.ctrD-r.ledge-F.door-F.overhang; r.baseD=bodyD; r.placed=[]; r.basePts=[0];
     const base=(r.src.base||[]).filter(m=>num(m.w)), specs=base.map(m=>({m,s:autoCorner.has(m)?KD.BASE_TYPES['코너장']:KD.BASE_TYPES[m.t]}));
-    let u=r.startU||0; if(u) r.basePts=[u];
+    let u=r.startU||0; if(u) r.basePts=r.cornerStart?[0,u]:[u];
     specs.forEach(({m,s},i)=>{
       const w=num(m.w); let spec=s;
       if(!spec){ W.push(`${r.id}벽 하부 ${i+1}번(${w})에 종류가 없어 문으로 그렸어요.`); spec={type:'door'}; }
@@ -109,7 +115,7 @@ KD.fromForm=function(S){
       p.defD=p.d; if(m.h==='L'||m.h==='R') p.hinge=m.h; if(Array.isArray(m.dw)) p.dw=m.dw;
       if(r.reserve.some(([a,b])=>p.u0>=a-1&&p.u1<=b+1)&&(spec.type==='corner'||spec.type==='gap')) p.skip=true;
       if(spec.type==='corner'&&!p.skip){
-        if(r.kind==='main'&&right&&p.u1>=r.len-1){ p.blind=Math.min(right.ctrD,w); p.blindSide='R'; }
+        if(r.kind==='main'&&right&&p.u1>=r.len-right.ledge-1){ p.blind=Math.min(right.ctrD-Math.max(0,r.len-p.u1),w); p.blindSide='R'; } /* 꺾인 벽 보조대 앞에서 끝나도 코너 (2026-12-17) */
         else if(r.kind==='main'&&left&&p.u0<=1){ p.blind=Math.min(left.ctrD,w); p.blindSide='L'; }
         // 코너장을 꺾인 벽 쪽에 두는 업자도 있다 (2026-12-01 덕산117): 꺾인 벽 첫 장이 A벽 상판 밑으로 들어가 막힘
         else if(r.kind==='right'&&p.u0<=(r.startU||0)+1){ p.blind=Math.min(A.ctrD-(S.ledgeSep?(r.ledgeShift||0):0),w); /* 하부가 A 보조대 다음부터라 막힘 = A 상판 깊이 (덕산 586 확정) */ p.blindSide='L'; }
@@ -195,7 +201,7 @@ KD.fromForm=function(S){
 };
 })(window.KD = window.KD || {});
 /* 보조대 길이: 상판 따라가되 A벽은 꺾인 벽 쪽 코너(벽 끝)까지 이어서 (덕산 2026-12-02 "상판 끝까지 연장") */
-KD.ledgeSpan=function(job,r,c){ let u0=c.u0, u1=c.u1; if(r.kind==='main'){
+KD.ledgeSpan=function(job,r,c){ let u0=c.u0, u1=c.u1; if(r.cornerStart&&u0<=r.cornerStart+1) u0=0; /* 보조대는 벽 코너까지 */ if(r.kind==='main'){
   if(job.runs.some(q=>q.kind==='right'&&q.placed.length)&&u1>=Math.max(...r.counters.map(k=>k.u1))-1) u1=r.len;
   if(job.runs.some(q=>q.kind==='left'&&q.placed.length)&&u0<=Math.min(...r.counters.map(k=>k.u0))+1) u0=0; }
   return {u0,u1}; };

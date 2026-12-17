@@ -58,6 +58,11 @@ KD.formIssues=function(S,job){
   }); });
   const swaps=v=>{ const s=String(v), r=[]; for(let i=0;i<s.length-1;i++){ if(s[i]===s[i+1]) continue; const t=s.slice(0,i)+s[i+1]+s[i]+s.slice(i+2); if(t[0]!=='0') r.push(+t); } return r; };
   walls.forEach((w,wi)=>{ const L=num(w.len); if(!L) return;
+    // 상판 깊이에 보조대까지 더해 적음 (2026-12-17 삼오르네상스: 상판 600 + 보조대 100 → 700으로 적음)
+    const lg=num(w.ledge), cd=num(w.ctrD), sd=num(std.ctrD)||D.ctrD; if(S.ledgeSep&&lg&&cd===sd+lg)
+      add('must',`walls.${wi}.ctrD`,`${w.id}벽 상판 깊이 ${cd} — 보조대 ${lg}까지 더한 숫자 아닌가요? 상판만 ${sd}이면 이 칸은 비워 두세요. 보조대는 따로 더해져요.`,`상판 ${cd} + 보조대 ${lg} = ${cd+lg} 깊이로 그렸어요.`);
+    // 상부 끝과 하부 끝이 맞는 벽은 숫자가 바뀐 것이 아니라 끝을 비운 것
+    const rr=job&&(job.runs||[]).find(r=>r.id===w.id); if(rr&&rr.baseSum&&rr.upperSum&&Math.abs(rr.baseSum-rr.upperEnd)<=1) return;
     for(const kind of ['base','upper']){ const list=w[kind]||[], sum=list.reduce((a,m)=>a+(num(m.w)||0),0); if(!sum||sum===L) continue;
       if(swaps(L).includes(sum)){ add('must',`walls.${wi}.len`,`${w.id}벽 길이 ${L}, ${LAYER[kind]} 합계 ${sum} — 숫자 순서가 바뀐 것 같아요. 벽 길이가 ${sum} 아닌가요?`,`벽 길이 ${L}로 그렸어요.`); break; }
       list.forEach((m,i)=>{ const x=num(m.w); if(!x) return; for(const y of swaps(x)) if(sum-x+y===L)
