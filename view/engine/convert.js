@@ -147,6 +147,7 @@ KD.fromForm=function(S){
     const tallM=[]; for(const [a,b] of [...talls].sort((x,y)=>x[0]-y[0])){ const l=tallM[tallM.length-1]; if(l&&a<=l[1]+1) l[1]=Math.max(l[1],b); else tallM.push([a,b]); }
     const fullUp=talls.length&&Math.abs(upEndAt-((r.upStartU||0)+upTot))<=60;
     let uu=r.upStartU||0; r.upperSum=0; r.upperPts=[];
+    if(r.kind==='left'&&!talls.length&&upTot&&upTot<upEndAt-1) uu=upEndAt-upTot; /* 왼쪽 벽 상부가 벽보다 짧으면 코너 쪽에 붙임 (2026-12-28 ㅁ자 C벽) */
     (r.src.upper||[]).filter(m=>num(m.w)).forEach((m,i)=>{
       const w=num(m.w); let spec=autoCornerUp.has(m)?KD.UPPER_TYPES['코너장']:KD.UPPER_TYPES[m.t];
       if(!spec){ W.push(`${r.id}벽 상부 ${i+1}번(${w})에 종류가 없어 문으로 그렸어요.`); spec={type:'door'}; }

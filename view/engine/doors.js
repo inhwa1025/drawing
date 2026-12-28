@@ -69,7 +69,8 @@ KD.moduleDoors=function(job,p,hood,R=KD.rulesFor(job.STD),raw=false){
       const share=rat?rat[pos]/rat.reduce((a,b)=>a+b,0):(f.z1-f.z0)/tot;
       H=rnd(avail*share,R.step);
       const base=lay.fixed?`양식 문 높이 ${fmt(lay.fixed)}${col.length>1?` − 사이 ${R.between.drawer}×${col.length-1}`:''}`:`칸 ${fmt(tot)}${lay.top?` − 위 ${fmt(lay.top)}`:''}${lay.bottom?(lay.bottom<0?` + 아래 ${fmt(-lay.bottom)}`:` − 아래 ${fmt(lay.bottom)}`):''}${col.length>1?` − 사이 ${R.between.drawer}×${col.length-1}`:''}`;
-      hWhy=col.length>1?`(${base}) × ${Math.round(share*100)}%`:base; oh=tot/col.length; }
+      hWhy=col.length>1?`(${base}) × ${Math.round(share*100)}%`:base; oh=tot/col.length;
+      if(f.cut&&lay.fixed&&col.length===1) hWhy=`양식 문 높이 ${fmt(lay.fixed)} − 로봇청소기 자리 ${fmt(f.cut)}`; }
     const wWhy=`칸 ${fmt(ow)} − ${fmt(L.v)}(${L.why}) − ${fmt(Rt.v)}(${Rt.why})`;
     const d={f,i,kind:KIND[f.k],ow,oh,L,R:Rt,W,H,wWhy,hWhy,auto:{W,H},
       hinge:f.k==='door'?((f.hinge||'L')==='R'?'우':'좌'):f.k==='lift'?'위로':'-'};

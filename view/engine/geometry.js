@@ -30,6 +30,7 @@ KD.fronts=function(job,p,hood){
     case 'dish': F.push({k:'panel',u0,u1,z0,z1,label:'식세기'}); break;
     case 'oven': drawers(1,z0,z0+150); F.push({k:'oven',u0,u1,z0:z0+150,z1}); break;
     case 'gap': break;
+    case 'robot': { const zo=KD.ROBOT_OPEN||250; F.push({k:'open',app:'robot',u0,u1,z0:0,z1:zo}); for(let i=0,n=auto();i<n;i++) F.push({k:'door',u0:u0+w*i/n,u1:u0+w*(i+1)/n,z0:zo,z1,hinge:n===1?(p.hinge||'L'):(i<n/2?'L':'R'),cut:zo-z0}); break; }
     case 'flap': F.push({k:'lift',u0,u1,z0,z1}); break;
     case 'shelf': F.push({k:'shelf',u0,u1,z0,z1}); break;
     case 'hood':

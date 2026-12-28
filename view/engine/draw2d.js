@@ -187,9 +187,10 @@ KD.draw2d=function(job,st){
           for(const [a,b,z0,z1] of fp.P) s+=R({x:a,y:Y(z1),w:b-a,h:z1-z0},`fill="${KD.FRC[st.frc].color}" stroke="#555" stroke-width="5"`);
           s+=`<text class="lb2" x="${(fp.a+fp.b)/2}" y="${Y(fp.F.h)-30}">${esc(fp.F.name)}</text>`; continue; }
         if(f.k==='open'){ s+=R(q,`fill="#cfccc5" class="ln"`); const c=(f.u0+f.u1)/2;
-          if(f.app==='micro') s+=R({x:c-240,y:Y(f.z0+18+290),w:480,h:290},`fill="#2a2c2e" rx="10"`)+R({x:c-215,y:Y(f.z0+18+260),w:330,h:230},`fill="#4a5258"`);
+          if(f.app==='robot') s+=R({x:c-170,y:Y(f.z0+18+90),w:340,h:90},`fill="#2a2c2e" rx="20"`);
+          else if(f.app==='micro') s+=R({x:c-240,y:Y(f.z0+18+290),w:480,h:290},`fill="#2a2c2e" rx="10"`)+R({x:c-215,y:Y(f.z0+18+260),w:330,h:230},`fill="#4a5258"`);
           else s+=R({x:f.u0+20,y:Y(f.z0+18),w:f.u1-f.u0-40,h:18},`fill="#999"`)+`<rect x="${c-140}" y="${Y(f.z0+18+250)}" width="280" height="250" rx="60" fill="#f2f2f0" stroke="#888" stroke-width="4"/>`;
-          s+=`<text class="lb2" x="${f.u1+20}" y="${q.y+q.h/2}" style="text-anchor:start">${f.app==='micro'?'렌지 자리':'밥솥 자리'}</text>`; continue; }
+          s+=`<text class="lb2" x="${f.u1+20}" y="${q.y+q.h/2}" style="text-anchor:start">${f.app==='micro'?'렌지 자리':f.app==='robot'?'로봇청소기 자리':'밥솥 자리'}</text>`; continue; }
         if(f.k==='shelf'){ s+=R(q,`fill="#e4e1da" class="ln"`)+`<line x1="${q.x}" y1="${q.y+q.h/2}" x2="${q.x+q.w}" y2="${q.y+q.h/2}" class="ln"/>`; continue; }
         if(f.k==='oven'){ s+=R(q,`fill="${INK}"`)+R({x:q.x+4,y:q.y+4,w:q.w-8,h:q.h-8},`fill="${colOf(p)}"`)+R({x:q.x+30,y:q.y+30,w:q.w-60,h:q.h-60},`fill="#1f2123"`); continue; }
         // EP · 휠라는 문짝이 아니라 판: 진한 틈 없이 같은 색으로 (20mm에 틈을 그리면 검은 줄처럼 보인다는 피드백 2026-12-01)
