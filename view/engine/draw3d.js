@@ -260,13 +260,16 @@ KD.view3d=function(host){
       // 남기는 치수: 장 폭(하부 · 상부 · 키큰장), EP · 휠라 폭(세로), 벽 전체 길이(바닥), 높이
       const nw=s=>[...String(s)].reduce((a,ch)=>a+(/[0-9]/.test(ch)?.6:1),0); // 글자 폭(글자 높이 배수)
       let r0=null, f0=0;
+      const tallBlk=[]; { const A0=job.runs[0]; for(const q of job.runs) if(q.kind==='left'||q.kind==='right') for(const p of q.placed) if(p.layer==='tall'){ const dp=p.v0+p.d+S.door; tallBlk.push(q.kind==='left'?[0,dp]:[A0.len-dp,A0.len]); } }
       for(const r of job.runs){ let front=0;
         /* ㅁ자 D벽(far)은 앞면이 카메라 반대쪽(A벽 쪽) → 숫자 · 길이를 뒤판 쪽에 거꾸로 세운 판에 쓴다 (2026-12-28) */
         const back=r.kind==='far', rr=back?{...r,origin:KD.L2W(r,r.len,0),u:[-r.u[0],-r.u[1]],v:[-r.v[0],-r.v[1]]}:r, U=x=>back?r.len-x:x, FT=(t,u,fv,z,h,o)=>{ ftext(r,t,u,fv,z,h,o); if(back) ftext(rr,t,U(u),8,z,h,o); }; /* D벽: 앞면(PDF 2번째 시점) + 뒤판(1번째 시점) 둘 다. 판은 한쪽 면만 보임 */
         for(const p of r.placed){ if(p.type==='gap') continue; const vf=p.v0+p.d+S.door, L=p.layer||'base';
           if(L!=='upper') front=Math.max(front,p.fridge?p.v0+p.fridge.d:vf);
           const fv=(p.fridge?p.v0+p.fridge.d:vf)+5, w=Math.round(p.w), bl=p.type==='corner'&&p.blind&&p.w-p.blind>=150?p.blind:0; /* 코너장: 다른 벽 장에 가린 쪽을 빼고 보이는 문 가운데에 */
-          const a0=p.u0+(bl&&p.blindSide==='L'?bl:0), a1=p.u1-(bl&&p.blindSide!=='L'?bl:0), u=(a0+a1)/2;
+          let a0=p.u0+(bl&&p.blindSide==='L'?bl:0), a1=p.u1-(bl&&p.blindSide!=='L'?bl:0);
+          if(r.kind==='main') for(const [x0,x1] of tallBlk){ const m=(a0+a1)/2; if(m>x0&&m<x1){ if(x1<a1-150) a0=x1; else if(x0>a0+150) a1=x0; } } /* 옆 벽 키큰장이 앞을 가리면 보이는 쪽으로 (2026-12-28 ㅁ자 C벽 로봇청소기장) */
+          const u=(a0+a1)/2;
           if(p.type==='ep'||p.type==='filler'){ const z=L==='upper'?(S.upZ0+S.upZ1)/2:L==='tall'?1300:(S.toe+S.baseZ1)/2;
             FT(`${p.type==='ep'?'EP':'휠라'} ${w}`,u,fv,z,62,{rot:Math.PI/2,c:'#111',w:800}); continue; }
           const [z0,z1]=L==='upper'?[S.upZ0,S.upZ1]:L==='tall'?[S.toe,Math.min(S.upZ1,2100)]:[S.toe,S.baseZ1];
@@ -301,7 +304,10 @@ KD.view3d=function(host){
             ftext(r,`벽 길이 ${Math.round(r.len)}`,r.len/2,v+2,z+75,100,{c:'#1d4ed8',w:800}); } }
         if(!r0){ r0=r; f0=front; } }
       // 높이 (2026-12-02 거제 업자 손표시): 몸통 짜는 숫자만 — 몰딩 / 상부장 / 하부장(걸레받이 · 상판 빼고) / 걸레받이. 문 높이 · 상판 위 · 천장 전체는 안 씀
-      if(r0){ const r=r0, u=(r0.range?r0.range[0]:0)-260, v=Math.min(f0,S.ctrD+S.door)-10;
+      if(r0){ const r=r0, u=(r0.range?r0.range[0]:0)-260;
+        /* 왼쪽 벽 키큰장이 높이 치수를 가리면 그 앞으로 뺌 (2026-12-28 ㅁ자 로봇청소기장) */
+        let ty=0; if(r0.kind==='main') for(const q of job.runs) if(q.kind==='left') for(const p of q.placed) if(p.layer==='tall') ty=Math.max(ty,KD.L2W(q,p.u0,0)[1],KD.L2W(q,p.u1,0)[1]);
+        const v=ty?ty+120:Math.min(f0,S.ctrD+S.door)-10;
         const segs=[[0,S.toe,'걸레받이'],[S.toe,S.baseZ1,'하부장'],[S.upZ0,S.upZ1,'상부장'],[S.upZ1,S.ceil,'몰딩']].filter(([a,b])=>b-a>1);
         for(const [a,b,name] of segs){ const h=Math.round(b-a), sm=h<200;
           ln([W3(r,u,v,a),W3(r,u,v,b)]); for(const z of [a,b]){ ln([W3(r,u+260,v,z),W3(r,u-40,v,z)]); ln([W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]); }
