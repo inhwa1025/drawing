@@ -39,17 +39,23 @@ KD.packPages=async function(job,st,v3,W){
   if(document.fonts&&document.fonts.ready) await document.fonts.ready;
   // 3D 오더 화면에서 저장해도 표지는 실사 3D로
   const pl=v3&&v3.isPlain&&v3.isPlain(); if(pl) v3.build(job,st,{plain:false});
-  /* ㅁ자(D벽이 A벽을 마주 봄): 한 시점으로는 D벽 앞면이 안 보여서 3D · 3D 오더를 시점 2개로 (2026-12-28 사용자) */
-  const two=v3&&v3.getView&&job.runs.some(r=>r.kind==='far'&&r.placed.length);
-  const alt=()=>{ const A=job.runs[0], B=job.runs.find(r=>r.kind==='right'), LA=A.len/1e3, LB=(B?B.len:2600)/1e3; v3.setView([LA*.5,3.9,-1.9],[LA*.5,.3,LB*.62]); };
+  /* ㅁ자(D벽이 A벽을 마주 봄): 3D 오더를 3장으로 (2026-12-28 사용자 "앞판 전체 · 왼쪽 다 · 오른쪽이랑 1800 부분").
+     장마다 앞을 가리는 벽을 통째로 숨기고(cutaway) 그 벽들을 정면에서 봄. 실사 표지는 1장 그대로 */
+  const runs=job.runs, A=runs[0], Bq=runs.find(r=>r.kind==='right'), Cq=runs.find(r=>r.kind==='left'), Dq=runs.find(r=>r.kind==='far'&&r.placed.length);
+  const multi=v3&&v3.getView&&v3.cutaway&&Dq&&Bq;
+  const views=multi?(()=>{ const LA=A.len/1e3, LB=Bq.len/1e3, LC=Cq?Cq.len/1e3:1;
+    return [{hide:[Dq.id],p:[LA*.5,3.1,LB+3.3],t:[LA*.5,1.05,.4]},
+      Cq&&{hide:[Bq.id,Dq.id,'title'],p:[LA+.4,3.0,LC+1.6],t:[.3,1.05,LC*.5]},
+      {hide:[A.id,Cq&&Cq.id,'title'].filter(Boolean),p:[-.5,3.2,-.6],t:[LA*.75,.8,LB*.7]}].filter(Boolean); })():null;
   const shot=H=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(v3.capture(W,H),0,0); return c; };
-  const other=()=>{ const keep=v3.getView(), A=job.runs[0]; try{ if(v3.cutaway) v3.cutaway((A.ctrD||600)/1e3+.15); alt(); return shot(Math.round(W*.6)); } finally{ if(v3.cutaway) v3.cutaway(null); v3.setView(keep.p,keep.t); } };
-  let cv, cv2; try{ cv=cover(job,st,v3,W); if(two) cv2=other(); } finally{ if(pl) v3.build(job,st,{plain:true}); }
-  const out=[cv]; if(cv2) out.push(cv2);
+  const viewShot=vw=>{ const keep=v3.getView(); try{ v3.cutaway(vw.hide); v3.setView(vw.p,vw.t); return shot(Math.round(W*.6)); } finally{ v3.cutaway(null); v3.setView(keep.p,keep.t); } };
+  let cv; try{ cv=cover(job,st,v3,W); } finally{ if(pl) v3.build(job,st,{plain:true}); }
+  const out=[cv];
   // 2쪽: 3D 오더 (고객 링크 탭과 같은 3장 구성: 3D · 3D 오더 · 문짝 오더. 평면 · 입면도는 뺌 2026-12-02)
   if(v3){ if(!pl) v3.build(job,st,{plain:true});
     try{ const H=Math.round(W*.6), c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
-      g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(v3.capture(W,H),0,0); out.push(c); if(two) out.push(other()); }
+      if(views) for(const vw of views) out.push(viewShot(vw));
+      else { g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(v3.capture(W,H),0,0); out.push(c); } }
     finally{ if(!pl) v3.build(job,st,{plain:false}); } }
   // 문짝 오더 한 장 (고친 문이 있으면 고친 크기). 업체가 그대로 문짝을 주문할 수 있게
   if(KD.doorOrder&&st.order!==false){ const o=KD.doorOrder(job,st); if(o.rows.length) out.push(await svgToCanvas(KD.orderPages(job,st,o,{})[0],W)); }
