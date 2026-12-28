@@ -46,7 +46,8 @@ KD.fromForm=function(S){
     W.push(`${w.id}벽 길이가 없어 모듈 합계 ${g}로 그렸어요. 실측 길이를 받아주세요.`); return {...w,len:String(g)}; }).filter(w=>num(w.len));
   if(!walls.length) throw new Error('벽 길이가 하나도 없어요. 양식의 A벽 길이를 확인해 주세요.');
   const LA=num(walls[0].len);
-  const kindOf=(w,i)=> i===0?'main': /오른쪽/.test(w.pos||'')?'right': /왼쪽/.test(w.pos||'')?'left': /대면/.test(w.pos||'')?'island': /맞은편/.test(w.pos||'')?'opposite':'right';
+  /* ㅁ자 (2026-12-28): 'B벽 끝에서 꺾임' = 꺾인 벽(B · C)의 먼 끝에서 다시 꺾여 A벽을 마주 보는 벽(kind far) */
+  const kindOf=(w,i)=> i===0?'main': /^[B-F]벽 끝에서 꺾임/.test(w.pos||'')?'far': /오른쪽/.test(w.pos||'')?'right': /왼쪽/.test(w.pos||'')?'left': /대면/.test(w.pos||'')?'island': /맞은편/.test(w.pos||'')?'opposite':'right';
   // 보조대 (2026-12-02): 상판 뒤 벽 쪽에 따로 놓는 선반. 새 양식(ledgeSep)은 상판 깊이를 보조대 빼고 받는다 → 내부 ctrD = 상판 + 보조대(벽에서 상판 앞까지). 예전 데이터는 상판 깊이에 보조대 포함
   const runs=walls.map((w,i)=>({id:w.id||'ABCDEF'[i], kind:kindOf(w,i), len:num(w.len), ctrD:(num(w.ctrD)||STD.ctrD)+(S.ledgeSep?(num(w.ledge)||0):0), ledge:num(w.ledge)||0, src:w}));
   const A=runs[0];
@@ -55,6 +56,10 @@ KD.fromForm=function(S){
     if(r.kind==='main'){ r.origin=[0,0]; r.u=[1,0]; r.v=[0,1]; r.desc='정면 벽'; }
     else if(r.kind==='right'){ r.origin=[LA,0]; r.u=[0,1]; r.v=[-1,0]; r.desc='A벽 오른쪽 벽'; }
     else if(r.kind==='left'){ r.origin=[0,r.len]; r.u=[0,-1]; r.v=[1,0]; r.desc='A벽 왼쪽 벽'; }
+    else if(r.kind==='far'){ const P=runs.find(q=>q.id===String(r.src.pos||'')[0]&&(q.kind==='right'||q.kind==='left'));
+      if(!P){ r.kind='opposite'; r.aisle=F.aisle; r.origin=[LA,A.ctrD+r.aisle+r.ctrD]; r.u=[-1,0]; r.v=[0,-1]; r.desc='A벽 맞은편 벽'; W.push(`${r.id}벽: 이어지는 꺾인 벽이 없어 A벽 맞은편으로 그렸어요.`); continue; }
+      r.parent=P; r.v=[0,-1]; if(P.kind==='right'){ r.origin=[LA,P.len]; r.u=[-1,0]; } else { r.origin=[0,P.len]; r.u=[1,0]; }
+      r.desc=`${P.id}벽 끝에서 꺾인 벽 (A벽 맞은편)`; }
     else { r.aisle=num(r.src.aisle)||F.aisle; r.origin=[LA,A.ctrD+r.aisle+r.ctrD]; r.u=[-1,0]; r.v=[0,-1]; r.desc=r.kind==='island'?'대면형 (A벽 맞은편)':'A벽 맞은편 벽';
       if(!num(r.src.aisle)) W.push(`${r.id}벽 통로 폭이 없어 ${F.aisle}으로 그렸어요.`); }
   }
@@ -66,8 +71,12 @@ KD.fromForm=function(S){
   /* 코너를 꺾인 벽이 갖는 경우 (2026-12-01 덕산117): A벽 하부가 코너 쪽에서 (꺾인 벽 상판 깊이 − 앞턱)쯤 비고,
    * 꺾인 벽 첫 장(코너 쪽)이 A 상판 밑으로 들어간다. 업자가 그 장을 '문 1짝'으로 적어도 코너장으로 본다. */
   const baseOf=r=>(r.src.base||[]).filter(m=>num(m.w));
-  const aBase=baseOf(A), aGap=A.len-sumW(aBase), aEnd={R:aBase[aBase.length-1], L:aBase[0]};
+  const aBase=baseOf(A), aGap=A.len-sumW(aBase);
   const isCorner=m=>m&&(KD.BASE_TYPES[m.t]||{}).type==='corner', autoCorner=new Set();
+  /* 코너장 끝에 EP · 휠라가 붙어도 코너장으로 본다 (2026-12-28 ㅁ자: 코너장 1050 + EP 20) */
+  const isPlate=m=>m&&['ep','filler'].includes((KD.BASE_TYPES[m.t]||{}).type);
+  const aEnd={R:[...aBase].reverse().find(m=>!isPlate(m)), L:aBase.find(m=>!isPlate(m))};
+  const tailEP=(()=>{ let s=0; for(let i=aBase.length-1;i>=0&&isPlate(aBase[i]);i--) s+=num(aBase[i].w); return s; })();
   for(const t of [right,left].filter(Boolean)){
     const list=baseOf(t), m=t.kind==='right'?list[0]:list[list.length-1], side=t.kind==='right'?'R':'L';
     if(!m||isCorner(aEnd[side])) continue;
@@ -86,6 +95,8 @@ KD.fromForm=function(S){
     if(l.length&&t0!=='corner'&&t0!=='gap'){
       if(A.ctrD+s<=right.len+30){ right.startU=A.ctrD; right.cornerStart=A.ctrD; }
       else W.push(`${right.id}벽 하부 ${s}이 코너의 A벽 하부장(깊이 ${A.ctrD})과 겹쳐요. 코너 ${A.ctrD}을 빼고 적었는지 확인하세요.`); } }
+  // ㅁ자: 꺾인 벽 끝에서 다시 꺾인 벽(far)의 하부는 꺾인 벽 보조대 다음부터 (보조대는 벽 끝까지 이어짐, 상부는 벽 처음부터)
+  for(const r of runs) if(r.kind==='far'&&r.parent&&r.parent.ledge){ r.startU=r.parent.ledge; r.cornerStart=r.parent.ledge; }
   // 상부도 같다: A벽 상부가 코너 쪽에서 상부장 깊이(300~320)만큼 비면 꺾인 벽 코너 쪽 첫 상부장이 코너장 (앞 320 막힘)
   const upOf=r=>(r.src.upper||[]).filter(m=>num(m.w)), uGap=A.len-sumW(upOf(A)), autoCornerUp=new Set();
   const upNear=uGap>=STD.upD-10&&uGap<=STD.upD+F.door+10;
@@ -115,7 +126,8 @@ KD.fromForm=function(S){
       p.defD=p.d; if(m.h==='L'||m.h==='R') p.hinge=m.h; if(Array.isArray(m.dw)) p.dw=m.dw;
       if(r.reserve.some(([a,b])=>p.u0>=a-1&&p.u1<=b+1)&&(spec.type==='corner'||spec.type==='gap')) p.skip=true;
       if(spec.type==='corner'&&!p.skip){
-        if(r.kind==='main'&&right&&p.u1>=r.len-right.ledge-1){ p.blind=Math.min(right.ctrD-Math.max(0,r.len-p.u1),w); p.blindSide='R'; } /* 꺾인 벽 보조대 앞에서 끝나도 코너 (2026-12-17) */
+        if(r.kind==='main'&&right&&p.u1>=r.len-right.ledge-tailEP-1&&p.u1>=r.len-right.ctrD/2){ p.blind=Math.min(right.ctrD-Math.max(0,r.len-p.u1),w); p.blindSide='R'; } /* 꺾인 벽 보조대 앞에서 끝나도 코너 (2026-12-17), 뒤에 EP가 있어도 (2026-12-28) */
+        else if(r.kind==='far'&&p.u0<=(r.startU||0)+1){ const P=r.parent; p.blind=Math.min(P.ctrD-(r.startU||0),w); p.blindSide='L'; } /* ㅁ자: 꺾인 벽 끝 코너 */
         else if(r.kind==='main'&&left&&p.u0<=1){ p.blind=Math.min(left.ctrD,w); p.blindSide='L'; }
         // 코너장을 꺾인 벽 쪽에 두는 업자도 있다 (2026-12-01 덕산117): 꺾인 벽 첫 장이 A벽 상판 밑으로 들어가 막힘
         else if(r.kind==='right'&&p.u0<=(r.startU||0)+1){ p.blind=Math.min(A.ctrD-(S.ledgeSep?(r.ledgeShift||0):0),w); /* 하부가 A 보조대 다음부터라 막힘 = A 상판 깊이 (덕산 586 확정) */ p.blindSide='L'; }
@@ -201,7 +213,8 @@ KD.fromForm=function(S){
 };
 })(window.KD = window.KD || {});
 /* 보조대 길이: 상판 따라가되 A벽은 꺾인 벽 쪽 코너(벽 끝)까지 이어서 (덕산 2026-12-02 "상판 끝까지 연장") */
-KD.ledgeSpan=function(job,r,c){ let u0=c.u0, u1=c.u1; if(r.cornerStart&&u0<=r.cornerStart+1) u0=0; /* 보조대는 벽 코너까지 */ if(r.kind==='main'){
+KD.ledgeSpan=function(job,r,c){ let u0=c.u0, u1=c.u1; if(r.cornerStart&&u0<=r.cornerStart+1) u0=0; /* 보조대는 벽 코너까지 */
+  if(job.runs.some(q=>q.kind==='far'&&q.parent===r&&q.placed.length)){ if(r.kind==='right'&&u1>=Math.max(...r.counters.map(k=>k.u1))-1) u1=r.len; if(r.kind==='left'&&u0<=Math.min(...r.counters.map(k=>k.u0))+1) u0=0; } /* ㅁ자: 먼 끝 코너까지 */ if(r.kind==='main'){
   if(job.runs.some(q=>q.kind==='right'&&q.placed.length)&&u1>=Math.max(...r.counters.map(k=>k.u1))-1) u1=r.len;
   if(job.runs.some(q=>q.kind==='left'&&q.placed.length)&&u0<=Math.min(...r.counters.map(k=>k.u0))+1) u0=0; }
   return {u0,u1}; };

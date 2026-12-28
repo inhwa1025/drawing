@@ -156,7 +156,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
  * 업자 피드백으로 가장 자주 바뀌는 파일. 새 색상/상판/가전/모듈 종류는 여기에 추가한다.
  * 양식(kitchen-form.html)의 선택지 이름과 글자 하나까지 같아야 연결된다. */
 (function(KD){
-KD.VERSION='0.32';
+KD.VERSION='0.33';
 
 /* 업자 기본 치수. 양식의 '기본 높이 · 깊이'가 있으면 그 값이 우선 */
 KD.DEFAULT_STD = {baseH:850, toe:100, upH:750, mold:60, ctrD:600, upD:300, ceil:2300};
@@ -226,7 +226,7 @@ KD.ISLAND = {gap:1000, sideGap:900, bodyD:600, topT:40, stoolGap:600};
 /* 양식 선택지 → 크기 */
 KD.ISLAND_FORM = {'없음':'none','작게 (1400 × 800)':'small','기본 (1800 × 900)':'std','크게 (2400 × 1000)':'large'};
 KD.COOKTOPS = {'가스 2구':{kind:'gas',n:2},'가스 3구':{kind:'gas',n:3},'인덕션 3구':{kind:'ind',n:3},'하이브리드':{kind:'ind',n:3}};
-KD.FAUCETS = {'거위목':'goose','일반 원홀':'basic','풀다운 (샤워)':'pull','벽수전':'wall'}; // 벽수전 = 벽에서 나옴 (거제 2026-12-02)
+KD.FAUCETS = {'거위목':'goose','일반 원홀':'basic','풀다운 (샤워)':'pull','벽수전':'wall','폭포수':'basic'}; /* 폭포수 = 낮고 넓은 토수구, 3D는 일반 원홀 모양 (2026-12-28) */ // 벽수전 = 벽에서 나옴 (거제 2026-12-02)
 
 /* 서랍 높이 비율 (위 → 아래). 실제처럼 맨 위 서랍은 얕게 (2026-11-29 피드백: 서랍 구성 디테일) */
 KD.DRAWER_RATIO = {1:[1], 2:[.5,.5], 3:[.24,.38,.38], 4:[.19,.19,.31,.31]};
@@ -303,7 +303,8 @@ KD.fromForm=function(S){
     W.push(`${w.id}벽 길이가 없어 모듈 합계 ${g}로 그렸어요. 실측 길이를 받아주세요.`); return {...w,len:String(g)}; }).filter(w=>num(w.len));
   if(!walls.length) throw new Error('벽 길이가 하나도 없어요. 양식의 A벽 길이를 확인해 주세요.');
   const LA=num(walls[0].len);
-  const kindOf=(w,i)=> i===0?'main': /오른쪽/.test(w.pos||'')?'right': /왼쪽/.test(w.pos||'')?'left': /대면/.test(w.pos||'')?'island': /맞은편/.test(w.pos||'')?'opposite':'right';
+  /* ㅁ자 (2026-12-28): 'B벽 끝에서 꺾임' = 꺾인 벽(B · C)의 먼 끝에서 다시 꺾여 A벽을 마주 보는 벽(kind far) */
+  const kindOf=(w,i)=> i===0?'main': /^[B-F]벽 끝에서 꺾임/.test(w.pos||'')?'far': /오른쪽/.test(w.pos||'')?'right': /왼쪽/.test(w.pos||'')?'left': /대면/.test(w.pos||'')?'island': /맞은편/.test(w.pos||'')?'opposite':'right';
   // 보조대 (2026-12-02): 상판 뒤 벽 쪽에 따로 놓는 선반. 새 양식(ledgeSep)은 상판 깊이를 보조대 빼고 받는다 → 내부 ctrD = 상판 + 보조대(벽에서 상판 앞까지). 예전 데이터는 상판 깊이에 보조대 포함
   const runs=walls.map((w,i)=>({id:w.id||'ABCDEF'[i], kind:kindOf(w,i), len:num(w.len), ctrD:(num(w.ctrD)||STD.ctrD)+(S.ledgeSep?(num(w.ledge)||0):0), ledge:num(w.ledge)||0, src:w}));
   const A=runs[0];
@@ -312,6 +313,10 @@ KD.fromForm=function(S){
     if(r.kind==='main'){ r.origin=[0,0]; r.u=[1,0]; r.v=[0,1]; r.desc='정면 벽'; }
     else if(r.kind==='right'){ r.origin=[LA,0]; r.u=[0,1]; r.v=[-1,0]; r.desc='A벽 오른쪽 벽'; }
     else if(r.kind==='left'){ r.origin=[0,r.len]; r.u=[0,-1]; r.v=[1,0]; r.desc='A벽 왼쪽 벽'; }
+    else if(r.kind==='far'){ const P=runs.find(q=>q.id===String(r.src.pos||'')[0]&&(q.kind==='right'||q.kind==='left'));
+      if(!P){ r.kind='opposite'; r.aisle=F.aisle; r.origin=[LA,A.ctrD+r.aisle+r.ctrD]; r.u=[-1,0]; r.v=[0,-1]; r.desc='A벽 맞은편 벽'; W.push(`${r.id}벽: 이어지는 꺾인 벽이 없어 A벽 맞은편으로 그렸어요.`); continue; }
+      r.parent=P; r.v=[0,-1]; if(P.kind==='right'){ r.origin=[LA,P.len]; r.u=[-1,0]; } else { r.origin=[0,P.len]; r.u=[1,0]; }
+      r.desc=`${P.id}벽 끝에서 꺾인 벽 (A벽 맞은편)`; }
     else { r.aisle=num(r.src.aisle)||F.aisle; r.origin=[LA,A.ctrD+r.aisle+r.ctrD]; r.u=[-1,0]; r.v=[0,-1]; r.desc=r.kind==='island'?'대면형 (A벽 맞은편)':'A벽 맞은편 벽';
       if(!num(r.src.aisle)) W.push(`${r.id}벽 통로 폭이 없어 ${F.aisle}으로 그렸어요.`); }
   }
@@ -323,8 +328,12 @@ KD.fromForm=function(S){
   /* 코너를 꺾인 벽이 갖는 경우 (2026-12-01 덕산117): A벽 하부가 코너 쪽에서 (꺾인 벽 상판 깊이 − 앞턱)쯤 비고,
    * 꺾인 벽 첫 장(코너 쪽)이 A 상판 밑으로 들어간다. 업자가 그 장을 '문 1짝'으로 적어도 코너장으로 본다. */
   const baseOf=r=>(r.src.base||[]).filter(m=>num(m.w));
-  const aBase=baseOf(A), aGap=A.len-sumW(aBase), aEnd={R:aBase[aBase.length-1], L:aBase[0]};
+  const aBase=baseOf(A), aGap=A.len-sumW(aBase);
   const isCorner=m=>m&&(KD.BASE_TYPES[m.t]||{}).type==='corner', autoCorner=new Set();
+  /* 코너장 끝에 EP · 휠라가 붙어도 코너장으로 본다 (2026-12-28 ㅁ자: 코너장 1050 + EP 20) */
+  const isPlate=m=>m&&['ep','filler'].includes((KD.BASE_TYPES[m.t]||{}).type);
+  const aEnd={R:[...aBase].reverse().find(m=>!isPlate(m)), L:aBase.find(m=>!isPlate(m))};
+  const tailEP=(()=>{ let s=0; for(let i=aBase.length-1;i>=0&&isPlate(aBase[i]);i--) s+=num(aBase[i].w); return s; })();
   for(const t of [right,left].filter(Boolean)){
     const list=baseOf(t), m=t.kind==='right'?list[0]:list[list.length-1], side=t.kind==='right'?'R':'L';
     if(!m||isCorner(aEnd[side])) continue;
@@ -343,6 +352,8 @@ KD.fromForm=function(S){
     if(l.length&&t0!=='corner'&&t0!=='gap'){
       if(A.ctrD+s<=right.len+30){ right.startU=A.ctrD; right.cornerStart=A.ctrD; }
       else W.push(`${right.id}벽 하부 ${s}이 코너의 A벽 하부장(깊이 ${A.ctrD})과 겹쳐요. 코너 ${A.ctrD}을 빼고 적었는지 확인하세요.`); } }
+  // ㅁ자: 꺾인 벽 끝에서 다시 꺾인 벽(far)의 하부는 꺾인 벽 보조대 다음부터 (보조대는 벽 끝까지 이어짐, 상부는 벽 처음부터)
+  for(const r of runs) if(r.kind==='far'&&r.parent&&r.parent.ledge){ r.startU=r.parent.ledge; r.cornerStart=r.parent.ledge; }
   // 상부도 같다: A벽 상부가 코너 쪽에서 상부장 깊이(300~320)만큼 비면 꺾인 벽 코너 쪽 첫 상부장이 코너장 (앞 320 막힘)
   const upOf=r=>(r.src.upper||[]).filter(m=>num(m.w)), uGap=A.len-sumW(upOf(A)), autoCornerUp=new Set();
   const upNear=uGap>=STD.upD-10&&uGap<=STD.upD+F.door+10;
@@ -372,7 +383,8 @@ KD.fromForm=function(S){
       p.defD=p.d; if(m.h==='L'||m.h==='R') p.hinge=m.h; if(Array.isArray(m.dw)) p.dw=m.dw;
       if(r.reserve.some(([a,b])=>p.u0>=a-1&&p.u1<=b+1)&&(spec.type==='corner'||spec.type==='gap')) p.skip=true;
       if(spec.type==='corner'&&!p.skip){
-        if(r.kind==='main'&&right&&p.u1>=r.len-right.ledge-1){ p.blind=Math.min(right.ctrD-Math.max(0,r.len-p.u1),w); p.blindSide='R'; } /* 꺾인 벽 보조대 앞에서 끝나도 코너 (2026-12-17) */
+        if(r.kind==='main'&&right&&p.u1>=r.len-right.ledge-tailEP-1&&p.u1>=r.len-right.ctrD/2){ p.blind=Math.min(right.ctrD-Math.max(0,r.len-p.u1),w); p.blindSide='R'; } /* 꺾인 벽 보조대 앞에서 끝나도 코너 (2026-12-17), 뒤에 EP가 있어도 (2026-12-28) */
+        else if(r.kind==='far'&&p.u0<=(r.startU||0)+1){ const P=r.parent; p.blind=Math.min(P.ctrD-(r.startU||0),w); p.blindSide='L'; } /* ㅁ자: 꺾인 벽 끝 코너 */
         else if(r.kind==='main'&&left&&p.u0<=1){ p.blind=Math.min(left.ctrD,w); p.blindSide='L'; }
         // 코너장을 꺾인 벽 쪽에 두는 업자도 있다 (2026-12-01 덕산117): 꺾인 벽 첫 장이 A벽 상판 밑으로 들어가 막힘
         else if(r.kind==='right'&&p.u0<=(r.startU||0)+1){ p.blind=Math.min(A.ctrD-(S.ledgeSep?(r.ledgeShift||0):0),w); /* 하부가 A 보조대 다음부터라 막힘 = A 상판 깊이 (덕산 586 확정) */ p.blindSide='L'; }
@@ -458,7 +470,8 @@ KD.fromForm=function(S){
 };
 })(window.KD = window.KD || {});
 /* 보조대 길이: 상판 따라가되 A벽은 꺾인 벽 쪽 코너(벽 끝)까지 이어서 (덕산 2026-12-02 "상판 끝까지 연장") */
-KD.ledgeSpan=function(job,r,c){ let u0=c.u0, u1=c.u1; if(r.cornerStart&&u0<=r.cornerStart+1) u0=0; /* 보조대는 벽 코너까지 */ if(r.kind==='main'){
+KD.ledgeSpan=function(job,r,c){ let u0=c.u0, u1=c.u1; if(r.cornerStart&&u0<=r.cornerStart+1) u0=0; /* 보조대는 벽 코너까지 */
+  if(job.runs.some(q=>q.kind==='far'&&q.parent===r&&q.placed.length)){ if(r.kind==='right'&&u1>=Math.max(...r.counters.map(k=>k.u1))-1) u1=r.len; if(r.kind==='left'&&u0<=Math.min(...r.counters.map(k=>k.u0))+1) u0=0; } /* ㅁ자: 먼 끝 코너까지 */ if(r.kind==='main'){
   if(job.runs.some(q=>q.kind==='right'&&q.placed.length)&&u1>=Math.max(...r.counters.map(k=>k.u1))-1) u1=r.len;
   if(job.runs.some(q=>q.kind==='left'&&q.placed.length)&&u0<=Math.min(...r.counters.map(k=>k.u0))+1) u0=0; }
   return {u0,u1}; };
@@ -519,7 +532,7 @@ KD.fronts=function(job,p,hood){
 KD.island=function(job,st){
   const I=KD.ISLANDS[st.island||'none']; if(!I||!I.w) return null;
   const runs=job.runs, A=runs[0], S=job.STD, C=KD.ISLAND;
-  if(runs.some(r=>r.kind==='opposite'||r.kind==='island')) return null;
+  if(runs.some(r=>r.kind==='opposite'||r.kind==='island'||r.kind==='far')) return null;
   let w=st.islandW||I.w; const d=st.islandD||I.d, gap=st.islandGap||C.gap, y0=A.ctrD+gap, y1=y0+d;
   const right=runs.find(r=>r.kind==='right'), left=runs.find(r=>r.kind==='left');
   const xa=left&&left.len>y0?left.ctrD+C.sideGap:0, xb=right&&right.len>y0?A.len-right.ctrD-C.sideGap:A.len;
@@ -881,10 +894,15 @@ KD.checks=function(job,st){
     if(r.baseSum&&ls){
       out.push(d2===0?{ok:true,t:`${r.id}벽 하부 ${r.baseSum-(r.startU||0)} + A면 보조대 ${ls} = 벽 ${r.len}`}:{ok:false,t:`${r.id}벽 하부 ${r.baseSum-(r.startU||0)} + A면 보조대 ${ls} = ${r.baseSum-(r.startU||0)+ls} / 벽 ${r.len} → ${d2>0?d2+' 남음':(-d2)+' 넘침'}`});
     } else if(r.baseSum){
-      const cs=r.cornerStart||0, lb=cs?`${r.id}벽 하부 ${r.baseSum-cs} + 코너(A벽 깊이) ${cs} = ${r.baseSum}`:`${r.id}벽 하부 합계 ${r.baseSum}`, nl=r.kind==='main'&&right?right.ledge:0;
+      const cs=r.cornerStart||0, lb=cs?`${r.id}벽 하부 ${r.baseSum-cs} + ${r.kind==='far'?`${r.parent.id}벽 보조대`:'코너(A벽 깊이)'} ${cs} = ${r.baseSum}`:`${r.id}벽 하부 합계 ${r.baseSum}`, nl=r.kind==='main'&&right?right.ledge:0;
+      /* ㅁ자 (2026-12-28): 이 벽 먼 끝의 D벽 코너장 자리, 왼쪽 벽은 A벽 코너장 자리만큼 비는 게 정상 */
+      const fr=job.runs.find(q=>q.kind==='far'&&q.parent===r), frOk=fr&&fr.placed.some(p=>p.type==='corner'&&p.blind)&&Math.abs(d-fr.ctrD)<=60;
+      const A0=job.runs[0], lOk=r.kind==='left'&&A0.placed.some(p=>p.layer==='base'&&p.type==='corner'&&p.blindSide==='L')&&Math.abs(d-A0.ctrD)<=60;
       if(d===0) out.push({ok:true,t:`${lb} = 벽 ${r.len}`});
       else if(nl&&d===nl&&r.placed.some(p=>p.layer==='base'&&p.type==='corner'&&p.blindSide==='R')) out.push({ok:true,t:`${lb} + ${right.id}벽 보조대 ${nl} = 벽 ${r.len}`});
       else if(d>0&&r.src.endR==='오픈'&&r.upperSum&&Math.abs(r.upperEnd-r.baseSum)<=1) out.push({ok:true,t:`${lb}, 상부 끝과 같음 · 오픈 쪽 ${d} 비움`});
+      else if(frOk) out.push({ok:true,t:`${lb} + ${fr.id}벽 코너장 자리 ${d} = 벽 ${r.len}`});
+      else if(lOk) out.push({ok:true,t:`${lb} + A벽 코너장 자리 ${d} = 벽 ${r.len}`});
       else if(own&&Math.abs(d-dAllow)<=60) out.push({ok:true,t:`${r.id}벽 하부 ${r.baseSum} + ${own.id}벽 코너장 자리 ${d} = 벽 ${r.len}`});
       else out.push({ok:false,t:`${lb} / 벽 ${r.len} → ${d>0?d+' 남음':(-d)+' 넘침'}`});
     }
@@ -938,7 +956,7 @@ KD.checks=function(job,st){
  * 업자가 '그래도 보내기'를 누르면 양식이 #DATA에 ack(그때의 목록)를 넣는다. */
 (function(KD){
 const num=x=>{ const n=parseInt(String(x??'').replace(/[^0-9]/g,''),10); return isNaN(n)?null:n; };
-const NEED={'일자':1,'ㄱ자':2,'ㄷ자':3,'11자':2,'대면형':2};
+const NEED={'일자':1,'ㄱ자':2,'ㄷ자':3,'ㅁ자':4,'11자':2,'대면형':2};
 const STD_NAME={baseH:'하부 높이',toe:'걸레받이',upH:'상부장 높이',mold:'몰딩',ctrD:'상판 깊이',upD:'상부장 깊이'};
 const LAYER={base:'하부',upper:'상부'};
 
@@ -1148,17 +1166,18 @@ KD.RO=RO;
 <script>
 const BASE_T=['문 1짝','문 2짝','서랍 2단','서랍 3단','서랍 4단','서랍 1 + 문','싱크장','쿡탑장 (서랍)','쿡탑장 (서랍 2단)','쿡탑장 (문)','양념장','코너장','식세기 자리','오븐장','오픈 · 빈칸','휠라','EP (마감판)','냉장고장','김치냉장고장','가전장 (밥솥 · 렌지)','키큰장 (수납)'];
 const UP_T=['문 1짝','문 2짝','플랩 (위로 열림)','후드장','가스관 통과장','오픈 선반','그릇 건조대장','코너장','휠라','EP (마감판)'];
-const SHAPES={'일자':['A'],'ㄱ자':['A','B'],'ㄷ자':['A','B','C'],'11자':['A','B'],'대면형':['A','B']};
-const POS=['A벽 오른쪽 끝에서 꺾임','A벽 왼쪽 끝에서 꺾임','A벽 맞은편','대면형 (벽에서 떨어짐)'];
-const DEF_POS={'ㄱ자':['','A벽 오른쪽 끝에서 꺾임'],'ㄷ자':['','A벽 오른쪽 끝에서 꺾임','A벽 왼쪽 끝에서 꺾임'],'11자':['','A벽 맞은편'],'대면형':['','대면형 (벽에서 떨어짐)']};
+const SHAPES={'일자':['A'],'ㄱ자':['A','B'],'ㄷ자':['A','B','C'],'ㅁ자':['A','B','C','D'],'11자':['A','B'],'대면형':['A','B']};
+/* ㅁ자 (2026-12-28): D벽 = B벽(오른쪽 벽) 먼 끝에서 다시 꺾여 A벽을 마주 보는 벽 */
+const POS=['A벽 오른쪽 끝에서 꺾임','A벽 왼쪽 끝에서 꺾임','B벽 끝에서 꺾임 (A벽 마주 봄)','C벽 끝에서 꺾임 (A벽 마주 봄)','A벽 맞은편','대면형 (벽에서 떨어짐)'];
+const DEF_POS={'ㄱ자':['','A벽 오른쪽 끝에서 꺾임'],'ㄷ자':['','A벽 오른쪽 끝에서 꺾임','A벽 왼쪽 끝에서 꺾임'],'ㅁ자':['','A벽 오른쪽 끝에서 꺾임','A벽 왼쪽 끝에서 꺾임','B벽 끝에서 꺾임 (A벽 마주 봄)'],'11자':['','A벽 맞은편'],'대면형':['','대면형 (벽에서 떨어짐)']};
 const COLORS=['백색 유광','백색 무광','연그레이 유광','연그레이 무광','진그레이 유광','진그레이 무광','기타'];
 const CTRS=['LX 스톤파우더','LX 블랙버드','LX 밀키웨이','LX 그레이오닉스','LX 크리스탈베이직','LX 이지아일랜드','LX 아틱','LX 스모그','라이온 스카디','라이온 콩코드','기타'];
 const OPT={
   fridge:['4도어','양문형','일반 2도어','고객 기존 제품','없음'],
   cooktop:['가스 2구','가스 3구','인덕션 3구','하이브리드'],
   hood:['슬림후드','매립형','침니후드','아일랜드 후드'],
-  sink:['사각볼','원형볼','2조볼','포켓볼'],
-  faucet:['거위목','일반 원홀','풀다운 (샤워)','벽수전'],
+  sink:['사각볼','엠보 사각볼','원형볼','2조볼','포켓볼'],
+  faucet:['거위목','일반 원홀','폭포수','풀다운 (샤워)','벽수전'],
   dish:['없음','빌트인 식세기','프리스탠딩 식세기'],
   extras:['정수기 (언더싱크)','음식물처리기','빌트인 오븐','빌트인 전자레인지','김치냉장고','인출식 휴지통','상부장 하부 LED','유리 장식장'],
   handle:['없음 (푸시)','J자 · 찬넬','바 손잡이'],
@@ -1251,36 +1270,45 @@ function memoHints(text){
 const memoHintHTML=t=>memoHints(t).map(h=>`<div class="mh"><span>${esc(h.msg)}</span>${h.btn.length?`<div class="acts2">${h.btn.map(b=>`<button class="btn" type="button" data-${b.a}="${esc(b.v)}">${esc(b.lab)}</button>`).join('')}</div>`:''}</div>`).join('');
 
 /* A벽이 코너장을 가지면 꺾인(오른쪽) 벽 하부는 A벽 상판 깊이 다음부터. 첫 칸에 코너장 · 빈칸을 적었으면 0부터 (convert.js cornerStart와 같은 규칙, 2026-12-17) */
-function cornerOff(wi){ const w=S.walls[wi], A=S.walls[0]; if(wi===0||!/오른쪽/.test(w.pos||'')) return 0;
-  const ab=A.base.filter(q=>parseInt(q.w)>0), b=w.base.filter(q=>parseInt(q.w)>0), L=parseInt(w.len)||0, g=(parseInt(A.len)||0)-sumOf(A.base);
+function cornerOff(wi){ const w=S.walls[wi], A=S.walls[0]; if(wi===0||!/오른쪽|왼쪽/.test(w.pos||'')) return 0;
+  if(/왼쪽/.test(w.pos)){ /* 왼쪽 벽: A벽 첫 장이 코너장이면 A벽 깊이만큼 비는 게 정상 (2026-12-28 ㅁ자) */ const ab=A.base.filter(q=>parseInt(q.w)>0&&!/^(EP|휠라)/.test(q.t||'')), b=w.base.filter(q=>parseInt(q.w)>0);
+    if(!ab.length||!b.length||ab[0].t!=='코너장'||/^(코너장|오픈 · 빈칸)$/.test(b[b.length-1].t||'')) return 0; return parseInt(A.ctrD)||parseInt(S.std.ctrD)||600; }
+  const ab=A.base.filter(q=>parseInt(q.w)>0&&!/^(EP|휠라)/.test(q.t||'')), b=w.base.filter(q=>parseInt(q.w)>0), L=parseInt(w.len)||0, g=(parseInt(A.len)||0)-sumOf(A.base); /* 코너장 뒤 EP는 건너뜀 */
   if(!ab.length||!b.length||ab[ab.length-1].t!=='코너장'||/^(코너장|오픈 · 빈칸)$/.test(b[0].t||'')||g<-1||g>(parseInt(w.ledge)||0)+60) return 0;
   const off=(parseInt(A.ctrD)||parseInt(S.std.ctrD)||600)+(parseInt(A.ledge)||0); return off+sumOf(w.base)<=L+30?off:0; }
+/* ㅁ자: 이 벽 먼 끝에 이어진 벽(D)이 코너장을 가지면 그 깊이만큼 비는 게 정상 */
+function farOff(wi){ const w=S.walls[wi], f=S.walls.find(x=>new RegExp('^'+w.id+'벽 끝에서 꺾임').test(x.pos||'')); if(!f) return 0; const fb=f.base.filter(q=>parseInt(q.w)>0);
+  return fb.length&&fb[0].t==='코너장'?(parseInt(f.ctrD)||parseInt(S.std.ctrD)||600)+(parseInt(f.ledge)||0):0; }
 function sumHTML(wi,kind){ const w=S.walls[wi], s=sumOf(w[kind]), L=parseInt(w.len)||0;
   if(!s) return `<span class="sum">합계 0</span>`;
-  if(!L) return `<span class="sum warn">합계 ${s} · 벽 길이를 적어주세요</span>`;
+  if(!L) return `<span class="sum warn">몸통 합계 ${s} · 벽 길이를 적어주세요</span>`;
   // 꺾인 벽 상부: A벽 상부가 코너까지 차면 'A벽 상부장 깊이(300)' 다음부터 잰다 (업자 관례, 2026-12-01). 하부는 벽 처음부터
   if(kind==='upper'&&wi>0&&/오른쪽|왼쪽/.test(w.pos||'')){ const A=S.walls[0], al=(A.upper||[]).filter(q=>parseInt(q.w)>0), aL=parseInt(A.len)||0, aS=sumOf(al);
     if(aL&&aS&&Math.abs(aL-aS)<280){ const am=/오른쪽/.test(w.pos)?al[al.length-1]:al[0], off=parseInt(am&&am.d)||parseInt(S.std.upD)||300, ts=tallSpan(w);
-      const d=L-off-s, d2=L-off-ts-s, txt=`합계 ${s} + A면 상부 깊이 ${off} = ${s+off} / 벽 ${L}`;
+      const d=L-off-s, d2=L-off-ts-s, txt=`몸통 합계 ${s} + A면 상부 깊이 ${off} = ${s+off} / 벽 ${L}`;
       if(d===0||d2===0) return `<span class="sum ok">${txt}${d2===0&&ts?` (키큰장 ${ts} 제외)`:''} ✓</span>`;
       return `<span class="sum warn">${txt} · ${d>0?d+' 남음':(-d)+' 넘침'}${d===20?' — 맨 앞 EP 20 빠졌나요?':''}</span>`; } }
   if(kind==='upper'){ const ts=tallSpan(w), av=L-ts, d=av-s, note=ts?` (키큰장 ${ts} 제외)`:'';
-    if(d===0) return `<span class="sum ok">합계 ${s} / ${av}${note} ✓</span>`;
-    if(d>0&&!ts&&w.endR==='오픈'&&cornerOff(wi)+sumOf(w.base)===s) return `<span class="sum ok">합계 ${s} / ${av} · 하부 끝과 같음 · 오픈 쪽 ${d} 비움 ✓</span>`;
-    if(d>=280&&d<=340) return `<span class="sum ok">합계 ${s} / ${av}${note} · ${d} 남음 — 코너 겹침이면 정상</span>`;
-    return `<span class="sum warn">합계 ${s} / ${av}${note} · ${d>0?d+' 남음':(-d)+' 넘침'}</span>`; }
+    if(d===0) return `<span class="sum ok">몸통 합계 ${s} / ${av}${note} ✓</span>`;
+    if(d>0&&!ts&&w.endR==='오픈'&&cornerOff(wi)+sumOf(w.base)===s) return `<span class="sum ok">몸통 합계 ${s} / ${av} · 하부 끝과 같음 · 오픈 쪽 ${d} 비움 ✓</span>`;
+    if(d>=280&&d<=340) return `<span class="sum ok">몸통 합계 ${s} / ${av}${note} · ${d} 남음 — 코너 겹침이면 정상</span>`;
+    return `<span class="sum warn">몸통 합계 ${s} / ${av}${note} · ${d>0?d+' 남음':(-d)+' 넘침'}</span>`; }
   // A벽에 보조대가 있고 코너장이 꺾인 벽에 있으면, 꺾인 벽 하부는 보조대만큼 짧게 짠다 (업자 관례, 덕산117 2026-12-02). 상부는 그대로 벽 전체
   if(kind==='base'&&wi>0&&/오른쪽|왼쪽/.test(w.pos||'')){ const A=S.walls[0], al=parseInt(A.ledge)||0, ab=(A.base||[]).filter(q=>parseInt(q.w)>0), aCorner=ab.length&&(/오른쪽/.test(w.pos)?ab[ab.length-1]:ab[0]).t==='코너장';
-    if(al&&!aCorner){ const d=L-al-s; return `<span class="sum ${d===0?'ok':'warn'}">합계 ${s} + A벽 보조대 ${al} = ${s+al} / 벽 ${L}${d===0?' ✓':` · ${d>0?d+' 남음':(-d)+' 넘침'}`}</span>`; } }
+    if(al&&!aCorner){ const d=L-al-s; return `<span class="sum ${d===0?'ok':'warn'}">몸통 합계 ${s} + A벽 보조대 ${al} = ${s+al} / 벽 ${L}${d===0?' ✓':` · ${d>0?d+' 남음':(-d)+' 넘침'}`}</span>`; } }
   const co=kind==='base'?cornerOff(wi):0;
-  if(co){ const e=co+s, d=L-e, same=w.endR==='오픈'&&sumOf(w.upper)===e; return `<span class="sum ${d===0||same?'ok':'warn'}">합계 ${s} + 코너(A벽 깊이) ${co} = ${e} / 벽 ${L}${d===0?' ✓':same?` · 상부 끝과 같음 ✓`:` · ${d>0?d+' 남음':(-d)+' 넘침'}`}</span>`; }
+  const fo=kind==='base'?farOff(wi):0;
+  if(co&&fo){ const e=co+s+fo, d=L-e; return `<span class="sum ${d===0?'ok':'warn'}">몸통 ${s} + 코너(A벽 깊이) ${co} + 코너(${S.walls.find(x=>new RegExp('^'+w.id+'벽 끝').test(x.pos||'')).id}벽 깊이) ${fo} = ${e} / 벽 ${L}${d===0?' ✓':` · ${d>0?d+' 남음':(-d)+' 넘침'}`}</span>`; }
+  if(co){ const e=co+s, d=L-e, same=w.endR==='오픈'&&sumOf(w.upper)===e; return `<span class="sum ${d===0||same?'ok':'warn'}">몸통 합계 ${s} + 코너(A벽 깊이) ${co} = ${e} / 벽 ${L}${d===0?' ✓':same?` · 상부 끝과 같음 ✓`:` · ${d>0?d+' 남음':(-d)+' 넘침'}`}</span>`; }
   const d=L-s;
-  if(wi===0){ const t=S.walls.find((x,j)=>j>0&&/오른쪽/.test(x.pos||'')), l=w.base.filter(q=>parseInt(q.w)>0); if(t&&parseInt(t.ledge)&&d===parseInt(t.ledge)&&l[l.length-1].t==='코너장') return `<span class="sum ok">합계 ${s} + ${t.id}벽 보조대 ${d} = 벽 ${L} ✓</span>`; }
+  /* ㅁ자 D벽: B벽 보조대가 코너까지 이어지므로 몸통 + B벽 보조대 = 벽 */
+  if(kind==='base'&&wi>0&&/^[B-F]벽 끝에서 꺾임/.test(w.pos||'')){ const P=S.walls.find(x=>x.id===w.pos[0]), pl=P&&parseInt(P.ledge)||0; if(pl&&d===pl) return `<span class="sum ok">몸통 ${s} + ${P.id}벽 보조대 ${pl} = 벽 ${L} ✓</span>`; }
+  if(wi===0){ const t=S.walls.find((x,j)=>j>0&&/오른쪽/.test(x.pos||'')), l=w.base.filter(q=>parseInt(q.w)>0&&!/^(EP|휠라)/.test(q.t||'')); if(t&&parseInt(t.ledge)&&d===parseInt(t.ledge)&&l.length&&l[l.length-1].t==='코너장') return `<span class="sum ok">몸통 합계 ${s} + ${t.id}벽 보조대 ${d} = 벽 ${L} ✓</span>`; }
   // A벽 하부가 코너 쪽에서 (꺾인 벽 상판 깊이 − 20)쯤 남고 꺾인 벽 첫 장이 코너장이면 정상
   if(wi===0&&d>0){ const t=S.walls.slice(1).find(x=>/오른쪽|왼쪽/.test(x.pos||'')), tl=t?t.base.filter(q=>parseInt(q.w)>0):[], cm=t&&(/오른쪽/.test(t.pos)?tl[0]:tl[tl.length-1]);
     const cd=t?(parseInt(t.ctrD)||parseInt(S.std.ctrD)||600)+(parseInt(t.ledge)||0)-20:0; /* 상판 깊이는 보조대 빼고 받음 */
-    if(cm&&cm.t==='코너장'&&Math.abs(d-cd)<=60) return `<span class="sum ok">합계 ${s} / 벽 ${L} · ${d}는 ${t.id}벽 코너장 자리 ✓</span>`; }
-  return `<span class="sum ${d===0?'ok':'warn'}">합계 ${s} / 벽 ${L}${d===0?' ✓':` · ${d>0?d+' 남음':(-d)+' 넘침'}`}</span>`; }
+    if(cm&&cm.t==='코너장'&&Math.abs(d-cd)<=60) return `<span class="sum ok">몸통 합계 ${s} / 벽 ${L} · ${d}는 ${t.id}벽 코너장 자리 ✓</span>`; }
+  return `<span class="sum ${d===0?'ok':'warn'}">몸통 합계 ${s} / 벽 ${L}${d===0?' ✓':` · ${d>0?d+' 남음':(-d)+' 넘침'}`}</span>`; }
 /* 실제 문짝 크기 (칸 치수 − 공제 기준). 업자가 '칸'과 '실제 문'을 헷갈리지 않게 줄마다 보여준다 */
 const DOORS=!!(window.KD&&KD.moduleDoors&&KD.makeSTD);
 const fmm=x=>KD.fmtmm(x);
@@ -1400,7 +1428,7 @@ function wallHTML(w,wi){
   return `<div class="wall">
     <div class="wall-h"><b><span class="tag">${w.id}</span>${w.id}벽</b>${wi>0&&S.walls.length>Math.max(1,SHAPES[S.shape].length)?`<button class="btn" type="button" data-rmwall="${wi}">벽 삭제</button>`:''}</div>
     ${wi>0?sel(`walls.${wi}.pos`,'위치',POS):''}
-    ${inp(`walls.${wi}.len`,'벽 길이 (mm)',{num:1,ph:'예: 3895',req:1})}
+    ${inp(`walls.${wi}.len`,'벽 길이 (mm) — 벽 끝에서 끝까지 줄자로. 장 합계(몸통)와 달라도 돼요',{num:1,ph:'예: 3895',req:1})}
     <div class="grid2">${sel(`walls.${wi}.endL`,'왼쪽 끝',['벽','오픈'],{none:'코너 · 선택'})}${sel(`walls.${wi}.endR`,'오른쪽 끝',['벽','오픈'],{none:'코너 · 선택'})}</div>
     <div class="grid3">${inp(`walls.${wi}.ctrD`,'이 벽만 상판 깊이가 다르면',{num:1,ph:`같음 (${S.std.ctrD||600})`})}${inp(`walls.${wi}.ledge`,'보조대 폭 (상판 뒤 벽쪽 선반)',{num:1,ph:'없음'})}${/맞은편|대면/.test(w.pos||'')?inp(`walls.${wi}.aisle`,'통로 폭',{num:1,ph:'1100'}):''}</div>${wi===0?'<p class="hint">보조대가 있으면 코너장이 있는 꺾인 벽(B벽)의 <b>하부</b>는 보조대만큼 짧게 적어요. 상부는 벽 전체 길이 그대로. <a class="more" href="../guide/#ledge" target="_blank" rel="noopener">그림으로 보기</a></p>':(parseInt(S.walls[0].ledge)>0&&/오른쪽|왼쪽/.test(w.pos||'')?`<p class="hint">A벽 보조대 ${parseInt(S.walls[0].ledge)}: 이 벽 <b>하부</b>는 보조대만큼 짧게, <b>상부</b>는 벽 전체 길이로 적어요.</p>`:'')}
     <div class="mods"><div class="mods-h"><span>하부장 · 키큰장 <small style="font-weight:400;color:var(--muted)">왼쪽부터</small></span><span id="sum-${wi}-base">${sumHTML(wi,'base')}</span></div>

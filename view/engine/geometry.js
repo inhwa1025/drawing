@@ -52,7 +52,7 @@ KD.fronts=function(job,p,hood){
 KD.island=function(job,st){
   const I=KD.ISLANDS[st.island||'none']; if(!I||!I.w) return null;
   const runs=job.runs, A=runs[0], S=job.STD, C=KD.ISLAND;
-  if(runs.some(r=>r.kind==='opposite'||r.kind==='island')) return null;
+  if(runs.some(r=>r.kind==='opposite'||r.kind==='island'||r.kind==='far')) return null;
   let w=st.islandW||I.w; const d=st.islandD||I.d, gap=st.islandGap||C.gap, y0=A.ctrD+gap, y1=y0+d;
   const right=runs.find(r=>r.kind==='right'), left=runs.find(r=>r.kind==='left');
   const xa=left&&left.len>y0?left.ctrD+C.sideGap:0, xb=right&&right.len>y0?A.len-right.ctrD-C.sideGap:A.len;

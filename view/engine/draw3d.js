@@ -124,7 +124,7 @@ KD.view3d=function(host){
       // 천장 (아래에서만 보임 → 위에서 내려다보면 사라짐) + 매입등
       const cl=new THREE.Mesh(new THREE.PlaneGeometry((fx1-fx0)/1e3,(fy1-fy0)/1e3),mats.ceil); cl.rotation.x=Math.PI/2; cl.position.set((fx0+fx1)/2e3,S.ceil/1e3,(fy0+fy1)/2e3); G.add(cl);
       for(const r of job.runs) for(let u=600;u<r.len-200;u+=1200){ const d=add(new THREE.Mesh(new THREE.CircleGeometry(.045,24),mats.dl)); d.castShadow=false; d.rotation.x=Math.PI/2; d.position.copy(W3(r,u,S.ctrD+350,S.ceil-2)); } } }
-    for(const r of job.runs) if(r.wall){
+    for(const r of job.runs) if(r.wall&&r.kind!=='far'){ /* ㅁ자 D벽 벽체는 안 그림: 카메라 앞을 막음 (2026-12-28) */
       const wins=job.fx.windows.filter(w=>w.run===r.id).sort((a,c)=>a.u0-c.u0); let u=-150;
       for(const w of wins){ lbox(r,u,w.u0,-120,0,0,S.ceil,mats.wall,false); lbox(r,w.u0,w.u1,-120,0,0,w.z0,mats.wall,false); lbox(r,w.u0,w.u1,-120,0,w.z1,S.ceil,mats.wall,false); lbox(r,w.u0,w.u1,-70,-60,w.z0,w.z1,mats.win,false); u=w.u1; }
       lbox(r,u,r.len+150,-120,0,0,S.ceil,mats.wall,false);
@@ -260,17 +260,19 @@ KD.view3d=function(host){
       const nw=s=>[...String(s)].reduce((a,ch)=>a+(/[0-9]/.test(ch)?.6:1),0); // 글자 폭(글자 높이 배수)
       let r0=null, f0=0;
       for(const r of job.runs){ let front=0;
+        /* ㅁ자 D벽(far)은 앞면이 카메라 반대쪽(A벽 쪽) → 숫자 · 길이를 뒤판 쪽에 거꾸로 세운 판에 쓴다 (2026-12-28) */
+        const back=r.kind==='far', rr=back?{...r,origin:KD.L2W(r,r.len,0),u:[-r.u[0],-r.u[1]],v:[-r.v[0],-r.v[1]]}:r, U=x=>back?r.len-x:x, FV=x=>back?8:x;
         for(const p of r.placed){ if(p.type==='gap') continue; const vf=p.v0+p.d+S.door, L=p.layer||'base';
           if(L!=='upper') front=Math.max(front,p.fridge?p.v0+p.fridge.d:vf);
           const fv=(p.fridge?p.v0+p.fridge.d:vf)+5, w=Math.round(p.w), bl=p.type==='corner'&&p.blind&&p.w-p.blind>=150?p.blind:0; /* 코너장: 다른 벽 장에 가린 쪽을 빼고 보이는 문 가운데에 */
           const a0=p.u0+(bl&&p.blindSide==='L'?bl:0), a1=p.u1-(bl&&p.blindSide!=='L'?bl:0), u=(a0+a1)/2;
           if(p.type==='ep'||p.type==='filler'){ const z=L==='upper'?(S.upZ0+S.upZ1)/2:L==='tall'?1300:(S.toe+S.baseZ1)/2;
-            ftext(r,`${p.type==='ep'?'EP':'휠라'} ${w}`,u,fv,z,62,{rot:Math.PI/2,c:'#111',w:800}); continue; }
+            ftext(rr,`${p.type==='ep'?'EP':'휠라'} ${w}`,U(u),FV(fv),z,62,{rot:Math.PI/2,c:'#111',w:800}); continue; }
           const [z0,z1]=L==='upper'?[S.upZ0,S.upZ1]:L==='tall'?[S.toe,Math.min(S.upZ1,2100)]:[S.toe,S.baseZ1];
           const zm=L==='tall'?1300:(z0+z1)/2, t=String(w), h=Math.max(60,Math.min(170,(a1-a0-60)/nw(t),(z1-z0)/2.4));
-          ftext(r,t,u,fv,zm,h,{c:'#111',w:800});
+          ftext(rr,t,U(u),FV(fv),zm,h,{c:'#111',w:800});
           const name=p.fridge?'냉장고 자리':L==='tall'?String(p.label||'').replace(/ \(.*\)/,''):'';
-          if(name) ftext(r,name,u,fv,zm-h*.9,Math.min(64,p.w/6),{c:'#2f3d42',w:700}); }
+          if(name) ftext(rr,name,U(u),FV(fv),zm-h*.9,Math.min(64,p.w/6),{c:'#2f3d42',w:700}); }
         const blk=r0?(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))(KD.rectW(r0,(r0.range||[0])[0]-50,(r0.range||[0,r0.len])[1]+50,-150,f0+420)):null;
         /* 기준 벽(A) 하부 길이는 코너 끝까지 재므로, 꺾인 벽 하부장이 앞을 가리는 구간은 피해서 글자를 둔다 (삼오 2026-12-17) */
         const frontOf=q=>{ let f=0; for(const p of q.placed){ if(p.type==='gap'||(p.layer||'base')==='upper') continue; f=Math.max(f,p.fridge?p.v0+p.fridge.d:p.v0+p.d+S.door); } return f; };
@@ -285,9 +287,17 @@ KD.view3d=function(host){
               if(q.kind==='right'&&e>=r.len-1){ const e0=Math.max(...lo.map(p=>p.u1)); if(e0<=r.len-q.ledge+1){ e=e0; } } /* 글자는 '하부 1550'만: 괄호까지 쓰면 꺾인 벽 장에 가려짐. 보조대 100은 보조대 글자로 따로 보임 */
               if(q.kind==='left'&&a<=1){ const a0=Math.min(...lo.map(p=>p.u0)); if(a0>=q.ledge-1){ a=a0; } } }
             if(r.ledgeShift) cut.push(`A 보조대 ${r.ledgeShift} 뺌`);
-            chain(r,[a,e],front+220,2,'floor',front,new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 ${Math.round(e-a)}${cut.length?` (${cut.join(' · ')})`:''}`,c:'#111'}]]),blkLo); }
+            const mp=new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 몸통 ${Math.round(e-a)}${cut.length?` (${cut.join(' · ')})`:''}`,c:'#111'}]]), hasFar=job.runs.some(q=>q.kind==='far'&&q.placed.length);
+            if(back) chain(rr,[U(e),U(a)],220,2,'floor',0,new Map([[Math.round(U(e))+'-'+Math.round(U(a)),{t:`하부 몸통 ${Math.round(e-a)}`,c:'#111'}]]),null);
+            else if(r.kind==='main'&&hasFar) chain(r,[a,e],r.ctrD+40,S.baseH+20,'air',S.baseH,mp,null); /* ㅁ자: A벽 바닥 글자는 D벽에 가려서 상판 앞 위로 */
+            else chain(r,[a,e],front+220,2,'floor',front,mp,blkLo); }
           if(hi.length){ const [a,e]=ext(Math.min(...hi.map(p=>p.u0)),Math.max(...hi.map(p=>p.u1))), vv=S.upD+S.door+160;
-            chain(r,[a,e],vv,S.ceil+40,'air',S.upZ1,new Map([[Math.round(a)+'-'+Math.round(e),{t:`상부 ${Math.round(e-a)}`,c:'#111'}]]),null); } }
+            chain(r,[a,e],vv,S.ceil+40,'air',S.upZ1,new Map([[Math.round(a)+'-'+Math.round(e),{t:`상부 몸통 ${Math.round(e-a)}`,c:'#111'}]]),null); }
+          /* 벽 길이 (2026-12-28 사용자): 몸통 길이(상부 · 하부)와 벽 길이를 따로. 벽 길이는 상부장과 하부장 사이 벽면에 파란 글자 */
+          if(back&&r.len) chain(rr,[0,r.len],580,2,'floor',0,new Map([['0-'+Math.round(r.len),{t:`벽 길이 ${Math.round(r.len)}`,c:'#1d4ed8'}]]),null);
+          else if(r.wall&&r.len){ const z=(S.baseH+S.upZ0)/2, v=6;
+            ln([W3(r,0,v,z),W3(r,r.len,v,z)]); for(const u of [0,r.len]){ ln([W3(r,u,v,z-70),W3(r,u,v,z+70)]); ln([W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]); }
+            ftext(r,`벽 길이 ${Math.round(r.len)}`,r.len/2,v+2,z+75,100,{c:'#1d4ed8',w:800}); } }
         if(!r0){ r0=r; f0=front; } }
       // 높이 (2026-12-02 거제 업자 손표시): 몸통 짜는 숫자만 — 몰딩 / 상부장 / 하부장(걸레받이 · 상판 빼고) / 걸레받이. 문 높이 · 상판 위 · 천장 전체는 안 씀
       if(r0){ const r=r0, u=(r0.range?r0.range[0]:0)-260, v=Math.min(f0,S.ctrD+S.door)-10;
@@ -319,7 +329,7 @@ KD.view3d=function(host){
     if(!fitted){ camera.position.set(cx-span*.3*far,1.65+up+span*.04*far,cz*.8+(b.y1/1e3-cz*.8+span*.65+.7)*far); fitted=true; }
     // 3D 오더로 바뀔 때: 모든 벽 앞면이 보이게 벽 바깥 방향(법선) 평균 쪽 위에서 비스듬히. 돌아오면 원래 시점
     if(plain!==camMode){ camMode=plain;
-      if(plain){ saved={p:camera.position.clone(),t:controls.target.clone()}; let nx=0,nz=0; for(const r of job.runs){ const a=W3(r,0,0,0), c=W3(r,0,1000,0); nx+=c.x-a.x; nz+=c.z-a.z; }
+      if(plain){ saved={p:camera.position.clone(),t:controls.target.clone()}; let nx=0,nz=0; for(const r of job.runs.filter(q=>q.kind!=='far')){ const a=W3(r,0,0,0), c=W3(r,0,1000,0); nx+=c.x-a.x; nz+=c.z-a.z; } /* ㅁ자 D벽은 빼고: 넣으면 평균이 0이 돼 시점이 무너짐 */
         const n=Math.hypot(nx,nz)||1, d=(span*1.05+2.0)*Math.max(1,1.45/asp); controls.target.set(cx,1.15,cz); /* 왼쪽 높이 글자 · 걸레받이까지 들어오게 조금 뒤로 (2026-12-02) */ camera.position.set(cx+nx/n*d,2.6+span*.12,cz+nz/n*d); }
       else if(saved){ camera.position.copy(saved.p); controls.target.copy(saved.t); } }
   }

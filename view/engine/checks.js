@@ -11,10 +11,15 @@ KD.checks=function(job,st){
     if(r.baseSum&&ls){
       out.push(d2===0?{ok:true,t:`${r.id}벽 하부 ${r.baseSum-(r.startU||0)} + A면 보조대 ${ls} = 벽 ${r.len}`}:{ok:false,t:`${r.id}벽 하부 ${r.baseSum-(r.startU||0)} + A면 보조대 ${ls} = ${r.baseSum-(r.startU||0)+ls} / 벽 ${r.len} → ${d2>0?d2+' 남음':(-d2)+' 넘침'}`});
     } else if(r.baseSum){
-      const cs=r.cornerStart||0, lb=cs?`${r.id}벽 하부 ${r.baseSum-cs} + 코너(A벽 깊이) ${cs} = ${r.baseSum}`:`${r.id}벽 하부 합계 ${r.baseSum}`, nl=r.kind==='main'&&right?right.ledge:0;
+      const cs=r.cornerStart||0, lb=cs?`${r.id}벽 하부 ${r.baseSum-cs} + ${r.kind==='far'?`${r.parent.id}벽 보조대`:'코너(A벽 깊이)'} ${cs} = ${r.baseSum}`:`${r.id}벽 하부 합계 ${r.baseSum}`, nl=r.kind==='main'&&right?right.ledge:0;
+      /* ㅁ자 (2026-12-28): 이 벽 먼 끝의 D벽 코너장 자리, 왼쪽 벽은 A벽 코너장 자리만큼 비는 게 정상 */
+      const fr=job.runs.find(q=>q.kind==='far'&&q.parent===r), frOk=fr&&fr.placed.some(p=>p.type==='corner'&&p.blind)&&Math.abs(d-fr.ctrD)<=60;
+      const A0=job.runs[0], lOk=r.kind==='left'&&A0.placed.some(p=>p.layer==='base'&&p.type==='corner'&&p.blindSide==='L')&&Math.abs(d-A0.ctrD)<=60;
       if(d===0) out.push({ok:true,t:`${lb} = 벽 ${r.len}`});
       else if(nl&&d===nl&&r.placed.some(p=>p.layer==='base'&&p.type==='corner'&&p.blindSide==='R')) out.push({ok:true,t:`${lb} + ${right.id}벽 보조대 ${nl} = 벽 ${r.len}`});
       else if(d>0&&r.src.endR==='오픈'&&r.upperSum&&Math.abs(r.upperEnd-r.baseSum)<=1) out.push({ok:true,t:`${lb}, 상부 끝과 같음 · 오픈 쪽 ${d} 비움`});
+      else if(frOk) out.push({ok:true,t:`${lb} + ${fr.id}벽 코너장 자리 ${d} = 벽 ${r.len}`});
+      else if(lOk) out.push({ok:true,t:`${lb} + A벽 코너장 자리 ${d} = 벽 ${r.len}`});
       else if(own&&Math.abs(d-dAllow)<=60) out.push({ok:true,t:`${r.id}벽 하부 ${r.baseSum} + ${own.id}벽 코너장 자리 ${d} = 벽 ${r.len}`});
       else out.push({ok:false,t:`${lb} / 벽 ${r.len} → ${d>0?d+' 남음':(-d)+' 넘침'}`});
     }

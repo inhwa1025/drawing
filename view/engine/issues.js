@@ -8,7 +8,7 @@
  * 업자가 '그래도 보내기'를 누르면 양식이 #DATA에 ack(그때의 목록)를 넣는다. */
 (function(KD){
 const num=x=>{ const n=parseInt(String(x??'').replace(/[^0-9]/g,''),10); return isNaN(n)?null:n; };
-const NEED={'일자':1,'ㄱ자':2,'ㄷ자':3,'11자':2,'대면형':2};
+const NEED={'일자':1,'ㄱ자':2,'ㄷ자':3,'ㅁ자':4,'11자':2,'대면형':2};
 const STD_NAME={baseH:'하부 높이',toe:'걸레받이',upH:'상부장 높이',mold:'몰딩',ctrD:'상판 깊이',upD:'상부장 깊이'};
 const LAYER={base:'하부',upper:'상부'};
 
