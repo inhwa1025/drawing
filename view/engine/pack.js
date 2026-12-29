@@ -45,11 +45,13 @@ KD.packPages=async function(job,st,v3,W){
   const multi=v3&&v3.getView&&v3.cutaway&&Dq&&Bq;
   const views=multi?(()=>{ const LA=A.len/1e3, LB=Bq.len/1e3, LC=Cq?Cq.len/1e3:1;
     /* 1 = A + C를 ㄱ자처럼 (B · D 숨김, 오른쪽 앞에서), 2 = B + D (사용자 2026-12-29) */
-    return [Cq?{hide:[Bq.id,Dq.id],p:[LA+2.9,3.6,LC+3.3],t:[LA*.55,1.0,LC*.4]}:{hide:[Dq.id],p:[LA*.5,3.1,LB+3.3],t:[LA*.5,1.05,.4]},
+    return [Cq?{hide:[Bq.id,Dq.id],p:[LA+2.4,3.2,LC+2.6],t:[LA*.56,.95,LC*.42]}:{hide:[Dq.id],p:[LA*.5,3.1,LB+3.3],t:[LA*.5,1.05,.4]},
       {hide:[A.id,Cq&&Cq.id,'title'].filter(Boolean),p:[-.5,3.2,-.6],t:[LA*.75,.8,LB*.7]}].filter(Boolean); })():null;
   const shot=H=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(v3.capture(W,H),0,0); return c; };
   const viewShot=vw=>{ const keep=v3.getView(); try{ v3.cutaway(vw.hide); v3.setView(vw.p,vw.t); return shot(Math.round(W*.6)); } finally{ v3.cutaway(null); v3.setView(keep.p,keep.t); } };
-  let cv; try{ cv=cover(job,st,v3,W); } finally{ if(pl) v3.build(job,st,{plain:true}); }
+  /* ㅁ자 표지: 천장을 빼고 방 안 위에서 내려다봐서 네 벽이 다 조금씩 보이게 (2026-12-29 사용자 "냉장고 쪽이 안 보임") */
+  const cvView=multi?{p:[A.len/1e3*.6,6.2,Bq.len/1e3+3.4],t:[A.len/1e3*.47,.5,Bq.len/1e3*.42]}:null, keep0=cvView&&v3.getView();
+  let cv; try{ if(cvView){ v3.cutaway([]); v3.setView(cvView.p,cvView.t); } cv=cover(job,st,v3,W); } finally{ if(cvView){ v3.cutaway(null); v3.setView(keep0.p,keep0.t); } if(pl) v3.build(job,st,{plain:true}); }
   const out=[cv];
   // 2쪽: 3D 오더 (고객 링크 탭과 같은 3장 구성: 3D · 3D 오더 · 문짝 오더. 평면 · 입면도는 뺌 2026-12-02)
   if(v3){ if(!pl) v3.build(job,st,{plain:true});

@@ -305,7 +305,10 @@ KD.view3d=function(host){
             ln([W3(r,0,v,z),W3(r,r.len,v,z)]); for(const u of [0,r.len]){ ln([W3(r,u,v,z-70),W3(r,u,v,z+70)]); ln([W3(r,u-22,v,z-22),W3(r,u+22,v,z+22)]); }
             /* 키큰장 앞은 가려지니 키큰장 없는 가장 긴 구간 가운데에 (2026-12-28) */
             let lu=r.len/2; { const tl=r.placed.filter(p=>p.layer==='tall').map(p=>[p.u0,p.u1]).sort((x,y)=>x[0]-y[0]); if(tl.length){ let s=0, best=[0,0]; for(const [a,b] of [...tl,[r.len,r.len]]){ if(a-s>best[1]-best[0]) best=[s,a]; s=Math.max(s,b); } if(best[1]-best[0]>300) lu=(best[0]+best[1])/2; } }
-            ftext(r,`벽 길이 ${Math.round(r.len)}`,lu,v+2,z+75,100,{c:'#1d4ed8',w:800}); } }
+            /* 키큰장이 벽 대부분을 차지하면 벽면 글자가 키큰장에 가림 → 바닥 앞 치수선으로 (2026-12-29 손도면 C 2900 안 보임) */
+            const tlen=r.placed.filter(p=>p.layer==='tall').reduce((a,p)=>a+p.u1-p.u0,0);
+            if(tlen>r.len*.4) chain(r,[0,r.len],front+520,2,'floor',front,new Map([['0-'+Math.round(r.len),{t:`벽 길이 ${Math.round(r.len)}`,c:'#1d4ed8'}]]),null);
+            else ftext(r,`벽 길이 ${Math.round(r.len)}`,lu,v+2,z+75,100,{c:'#1d4ed8',w:800}); } }
         if(!r0){ r0=r; f0=front; } }
       // 높이 (2026-12-02 거제 업자 손표시): 몸통 짜는 숫자만 — 몰딩 / 상부장 / 하부장(걸레받이 · 상판 빼고) / 걸레받이. 문 높이 · 상판 위 · 천장 전체는 안 씀
       if(r0){ CUR=r0.id; const r=r0, u=(r0.range?r0.range[0]:0)-260;
