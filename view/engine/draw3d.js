@@ -284,9 +284,9 @@ KD.view3d=function(host){
         const frontOf=q=>{ let f=0; for(const p of q.placed){ if(p.type==='gap'||(p.layer||'base')==='upper') continue; f=Math.max(f,p.fridge?p.v0+p.fridge.d:p.v0+p.d+S.door); } return f; };
         const blkLo=r.kind==='main'?job.runs.filter(q=>q!==r&&q.placed.some(p=>p.layer!=='upper'&&p.type!=='gap')).map(q=>(x=>({x:x.x,y:x.y,w:x.w,h:x.h}))(KD.rectW(q,(q.range||[0])[0]-50,(q.range||[0,q.len])[1]+50,-150,frontOf(q)+50))):blk;
         { /* 벽마다 하부 · 상부 총 길이 (2026-12-02 덕산: A 보조대 때문에 B 하부 1810 · 상부 1910처럼 다를 수 있음) */
-          const lo=r.placed.filter(p=>p.layer!=='upper'&&p.type!=='gap'), hi=r.placed.filter(p=>p.layer==='upper');
+          const lo=r.placed.filter(p=>p.layer==='base'&&p.type!=='gap'), hi=r.placed.filter(p=>p.layer==='upper');
           // A벽(기준 벽)은 코너 쪽 끝까지 잰 길이로 (덕산 업자 2026-12-02: A 하부 · 상부 둘 다 2970. 꺾인 벽은 자기 장 길이 1810 · 1910)
-          const ext=(a,e)=>{ if(r.kind==='main'){ if(job.runs.some(q=>q.kind==='right'&&q.placed.length)) e=r.len; if(job.runs.some(q=>q.kind==='left'&&q.placed.length)) a=0; } return [a,e]; };
+          const ext=(a,e)=>{ if(r.kind==='main'){ if(job.runs.some(q=>q.kind==='right'&&q.placed.length)) e=r.len; if(job.runs.some(q=>q.kind==='left'&&q.placed.length&&!q.ownsCorner)) a=0; /* 왼쪽 벽이 코너장을 가지면 A는 자기 장만 (사용자 2026-12-29: 3180) */ } return [a,e]; };
           if(lo.length){ let [a,e]=ext(Math.min(...lo.map(p=>p.u0)),Math.max(...lo.map(p=>p.u1))), cut=[];
             /* 보조대는 장 총 길이에 넣지 않는다 (사용자 2026-12-17 삼오: A 하부 1550, 끝 100은 B 보조대 자리) */
             if(r.kind==='main') for(const q of job.runs){ if(!q.ledge||!q.placed.length||(q.kind!=='right'&&q.kind!=='left')) continue;
@@ -295,7 +295,7 @@ KD.view3d=function(host){
             if(r.ledgeShift) cut.push(`A 보조대 ${r.ledgeShift} 뺌`);
             const mp=new Map([[Math.round(a)+'-'+Math.round(e),{t:`하부 몸통 ${Math.round(e-a)}${cut.length?` (${cut.join(' · ')})`:''}`,c:'#111'}]]), hasFar=job.runs.some(q=>q.kind==='far'&&q.placed.length);
             if(back){ chain(rr,[U(e),U(a)],220,2,'floor',0,new Map([[Math.round(U(e))+'-'+Math.round(U(a)),{t:`하부 몸통 ${Math.round(e-a)}`,c:'#111'}]]),null); chain(r,[a,e],r.ctrD+40,S.baseH+20,'air',S.baseH,mp,null); } /* 앞면 쪽은 바닥에 두면 B벽 글자와 겹쳐서 상판 위로 */
-            else if(r.kind==='main'&&hasFar) chain(r,[a,e],r.ctrD+40,S.baseH+20,'air',S.baseH,mp,null); /* ㅁ자: A벽 바닥 글자는 D벽에 가려서 상판 앞 위로 */
+            else if((r.kind==='main'||r.kind==='left')&&hasFar) chain(r,[a,e],r.ctrD+40,S.baseH+20,'air',S.baseH,mp,null); /* ㅁ자: A벽 바닥 글자는 D벽에 가려서 상판 앞 위로 */
             else chain(r,[a,e],front+220,2,'floor',front,mp,blkLo); }
           if(hi.length){ const [a,e]=ext(Math.min(...hi.map(p=>p.u0)),Math.max(...hi.map(p=>p.u1))), vv=S.upD+S.door+160;
             chain(r,[a,e],vv,S.ceil+40,'air',S.upZ1,new Map([[Math.round(a)+'-'+Math.round(e),{t:`상부 몸통 ${Math.round(e-a)}`,c:'#111'}]]),null); }
