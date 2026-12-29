@@ -80,10 +80,12 @@ KD.fromForm=function(S){
   for(const t of [right,left].filter(Boolean)){
     const list=baseOf(t), m=t.kind==='right'?list[0]:list[list.length-1], side=t.kind==='right'?'R':'L';
     if(!m||isCorner(aEnd[side])) continue;
-    const near=Math.abs(aGap-(t.ctrD-F.overhang))<=60;
+    /* 왼쪽 벽이 코너를 갖고 A 오른쪽 끝이 B 보조대 앞 코너장이면 그 보조대만큼은 빈 게 아님 (2026-12-29 ㅁ자: 600 + 3180 + 100 = 3880) */
+    const gap=side==='L'&&right&&isCorner(aEnd.R)?aGap-(right.ledge||0):aGap;
+    const near=Math.abs(gap-(t.ctrD-F.overhang))<=60;
     if(isCorner(m)||(near&&num(m.w)>A.ctrD+200&&['door'].includes((KD.BASE_TYPES[m.t]||{}).type))){
       if(!isCorner(m)){ autoCorner.add(m); W.push(`${t.id}벽 ${t.kind==='right'?'첫':'마지막'} 장 ${num(m.w)}이 A벽 상판 밑으로 들어가 코너장으로 그렸어요. 양식에서 '코너장'으로 골라주세요.`); }
-      t.ownsCorner=true; if(side==='L'&&near) A.startU=aGap; }
+      t.ownsCorner=true; if(side==='L'&&near){ A.startU=gap; if(gap!==aGap) A.cornerStart=gap; } }
   }
   // 업자 관례 (2026-12-02 덕산117): A벽에 보조대가 있으면 코너를 가진 꺾인 벽의 하부는 보조대 폭 다음부터 짠다 (상부는 그대로 벽 처음부터).
   // 예: B벽 1910, A 보조대 100 → B 하부 1190 + 600 + 20 = 1810, B 상부 1910. 코너장 막힘 · 문 크기는 그대로

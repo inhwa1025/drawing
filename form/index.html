@@ -156,7 +156,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
  * 업자 피드백으로 가장 자주 바뀌는 파일. 새 색상/상판/가전/모듈 종류는 여기에 추가한다.
  * 양식(kitchen-form.html)의 선택지 이름과 글자 하나까지 같아야 연결된다. */
 (function(KD){
-KD.VERSION='0.36';
+KD.VERSION = '0.37';
 
 /* 업자 기본 치수. 양식의 '기본 높이 · 깊이'가 있으면 그 값이 우선 */
 KD.DEFAULT_STD = {baseH:850, toe:100, upH:750, mold:60, ctrD:600, upD:300, ceil:2300};
@@ -339,10 +339,12 @@ KD.fromForm=function(S){
   for(const t of [right,left].filter(Boolean)){
     const list=baseOf(t), m=t.kind==='right'?list[0]:list[list.length-1], side=t.kind==='right'?'R':'L';
     if(!m||isCorner(aEnd[side])) continue;
-    const near=Math.abs(aGap-(t.ctrD-F.overhang))<=60;
+    /* 왼쪽 벽이 코너를 갖고 A 오른쪽 끝이 B 보조대 앞 코너장이면 그 보조대만큼은 빈 게 아님 (2026-12-29 ㅁ자: 600 + 3180 + 100 = 3880) */
+    const gap=side==='L'&&right&&isCorner(aEnd.R)?aGap-(right.ledge||0):aGap;
+    const near=Math.abs(gap-(t.ctrD-F.overhang))<=60;
     if(isCorner(m)||(near&&num(m.w)>A.ctrD+200&&['door'].includes((KD.BASE_TYPES[m.t]||{}).type))){
       if(!isCorner(m)){ autoCorner.add(m); W.push(`${t.id}벽 ${t.kind==='right'?'첫':'마지막'} 장 ${num(m.w)}이 A벽 상판 밑으로 들어가 코너장으로 그렸어요. 양식에서 '코너장'으로 골라주세요.`); }
-      t.ownsCorner=true; if(side==='L'&&near) A.startU=aGap; }
+      t.ownsCorner=true; if(side==='L'&&near){ A.startU=gap; if(gap!==aGap) A.cornerStart=gap; } }
   }
   // 업자 관례 (2026-12-02 덕산117): A벽에 보조대가 있으면 코너를 가진 꺾인 벽의 하부는 보조대 폭 다음부터 짠다 (상부는 그대로 벽 처음부터).
   // 예: B벽 1910, A 보조대 100 → B 하부 1190 + 600 + 20 = 1810, B 상부 1910. 코너장 막힘 · 문 크기는 그대로
@@ -899,7 +901,7 @@ KD.checks=function(job,st){
     if(r.baseSum&&ls){
       out.push(d2===0?{ok:true,t:`${r.id}벽 하부 ${r.baseSum-(r.startU||0)} + A면 보조대 ${ls} = 벽 ${r.len}`}:{ok:false,t:`${r.id}벽 하부 ${r.baseSum-(r.startU||0)} + A면 보조대 ${ls} = ${r.baseSum-(r.startU||0)+ls} / 벽 ${r.len} → ${d2>0?d2+' 남음':(-d2)+' 넘침'}`});
     } else if(r.baseSum){
-      const cs=r.cornerStart||0, lb=cs?`${r.id}벽 하부 ${r.baseSum-cs} + ${r.kind==='far'?`${r.parent.id}벽 보조대`:'코너(A벽 깊이)'} ${cs} = ${r.baseSum}`:`${r.id}벽 하부 합계 ${r.baseSum}`, nl=r.kind==='main'&&right?right.ledge:0;
+      const cs=r.cornerStart||0, lb=cs?`${r.id}벽 하부 ${r.baseSum-cs} + ${r.kind==='far'?`${r.parent.id}벽 보조대`:r.kind==='main'&&left?`코너(${left.id}벽 깊이)`:'코너(A벽 깊이)'} ${cs} = ${r.baseSum}`:`${r.id}벽 하부 합계 ${r.baseSum}`, nl=r.kind==='main'&&right?right.ledge:0;
       /* ㅁ자 (2026-12-28): 이 벽 먼 끝의 D벽 코너장 자리, 왼쪽 벽은 A벽 코너장 자리만큼 비는 게 정상 */
       const fr=job.runs.find(q=>q.kind==='far'&&q.parent===r), frOk=fr&&fr.placed.some(p=>p.type==='corner'&&p.blind)&&Math.abs(d-fr.ctrD)<=60;
       const A0=job.runs[0], lOk=r.kind==='left'&&A0.placed.some(p=>p.layer==='base'&&p.type==='corner'&&p.blindSide==='L')&&Math.abs(d-A0.ctrD)<=60;
@@ -1308,6 +1310,9 @@ function sumHTML(wi,kind){ const w=S.walls[wi], s=sumOf(w[kind]), L=parseInt(w.l
   const d=L-s;
   /* ㅁ자 D벽: B벽 보조대가 코너까지 이어지므로 몸통 + B벽 보조대 = 벽 */
   if(kind==='base'&&wi>0&&/^[B-F]벽 끝에서 꺾임/.test(w.pos||'')){ const P=S.walls.find(x=>x.id===w.pos[0]), pl=P&&parseInt(P.ledge)||0; if(pl&&d===pl) return `<span class="sum ok">몸통 ${s} + ${P.id}벽 보조대 ${pl} = 벽 ${L} ✓</span>`; }
+  if(wi===0&&kind==='base'){ /* 왼쪽 벽 끝 장이 코너장이면 A벽 하부는 그 벽 깊이 다음부터 (2026-12-29 ㅁ자) */ const lw=S.walls.find((x,j)=>j>0&&/왼쪽/.test(x.pos||'')), lb=lw?lw.base.filter(q=>parseInt(q.w)>0):[], ab=w.base.filter(q=>parseInt(q.w)>0);
+    if(lb.length&&lb[lb.length-1].t==='코너장'&&ab.length&&ab[0].t!=='코너장'){ const lo=parseInt(lw.ctrD)||parseInt(S.std.ctrD)||600, t=S.walls.find((x,j)=>j>0&&/오른쪽/.test(x.pos||'')), tl=t&&ab[ab.length-1].t==='코너장'?parseInt(t.ledge)||0:0, e=lo+s+tl, dd=L-e;
+      return `<span class="sum ${dd===0?'ok':'warn'}">몸통 ${s} + 코너(${lw.id}벽 깊이) ${lo}${tl?` + ${t.id}벽 보조대 ${tl}`:''} = ${e} / 벽 ${L}${dd===0?' ✓':` · ${dd>0?dd+' 남음':(-dd)+' 넘침'}`}</span>`; } }
   if(wi===0){ const t=S.walls.find((x,j)=>j>0&&/오른쪽/.test(x.pos||'')), l=w.base.filter(q=>parseInt(q.w)>0&&!/^(EP|휠라)/.test(q.t||'')); if(t&&parseInt(t.ledge)&&d===parseInt(t.ledge)&&l.length&&l[l.length-1].t==='코너장') return `<span class="sum ok">몸통 합계 ${s} + ${t.id}벽 보조대 ${d} = 벽 ${L} ✓</span>`; }
   // A벽 하부가 코너 쪽에서 (꺾인 벽 상판 깊이 − 20)쯤 남고 꺾인 벽 첫 장이 코너장이면 정상
   if(wi===0&&d>0){ const t=S.walls.slice(1).find(x=>/오른쪽|왼쪽/.test(x.pos||'')), tl=t?t.base.filter(q=>parseInt(q.w)>0):[], cm=t&&(/오른쪽/.test(t.pos)?tl[0]:tl[tl.length-1]);

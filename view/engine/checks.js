@@ -11,7 +11,7 @@ KD.checks=function(job,st){
     if(r.baseSum&&ls){
       out.push(d2===0?{ok:true,t:`${r.id}벽 하부 ${r.baseSum-(r.startU||0)} + A면 보조대 ${ls} = 벽 ${r.len}`}:{ok:false,t:`${r.id}벽 하부 ${r.baseSum-(r.startU||0)} + A면 보조대 ${ls} = ${r.baseSum-(r.startU||0)+ls} / 벽 ${r.len} → ${d2>0?d2+' 남음':(-d2)+' 넘침'}`});
     } else if(r.baseSum){
-      const cs=r.cornerStart||0, lb=cs?`${r.id}벽 하부 ${r.baseSum-cs} + ${r.kind==='far'?`${r.parent.id}벽 보조대`:'코너(A벽 깊이)'} ${cs} = ${r.baseSum}`:`${r.id}벽 하부 합계 ${r.baseSum}`, nl=r.kind==='main'&&right?right.ledge:0;
+      const cs=r.cornerStart||0, lb=cs?`${r.id}벽 하부 ${r.baseSum-cs} + ${r.kind==='far'?`${r.parent.id}벽 보조대`:r.kind==='main'&&left?`코너(${left.id}벽 깊이)`:'코너(A벽 깊이)'} ${cs} = ${r.baseSum}`:`${r.id}벽 하부 합계 ${r.baseSum}`, nl=r.kind==='main'&&right?right.ledge:0;
       /* ㅁ자 (2026-12-28): 이 벽 먼 끝의 D벽 코너장 자리, 왼쪽 벽은 A벽 코너장 자리만큼 비는 게 정상 */
       const fr=job.runs.find(q=>q.kind==='far'&&q.parent===r), frOk=fr&&fr.placed.some(p=>p.type==='corner'&&p.blind)&&Math.abs(d-fr.ctrD)<=60;
       const A0=job.runs[0], lOk=r.kind==='left'&&A0.placed.some(p=>p.layer==='base'&&p.type==='corner'&&p.blindSide==='L')&&Math.abs(d-A0.ctrD)<=60;

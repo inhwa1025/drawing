@@ -44,8 +44,8 @@ KD.packPages=async function(job,st,v3,W){
   const runs=job.runs, A=runs[0], Bq=runs.find(r=>r.kind==='right'), Cq=runs.find(r=>r.kind==='left'), Dq=runs.find(r=>r.kind==='far'&&r.placed.length);
   const multi=v3&&v3.getView&&v3.cutaway&&Dq&&Bq;
   const views=multi?(()=>{ const LA=A.len/1e3, LB=Bq.len/1e3, LC=Cq?Cq.len/1e3:1;
-    return [{hide:[Dq.id],p:[LA*.5,3.1,LB+3.3],t:[LA*.5,1.05,.4]},
-      Cq&&{hide:[Bq.id,Dq.id,'title'],p:[LA+.4,3.0,LC+1.6],t:[.3,1.05,LC*.5]},
+    /* 1 = A + C를 ㄱ자처럼 (B · D 숨김, 오른쪽 앞에서), 2 = B + D (사용자 2026-12-29) */
+    return [Cq?{hide:[Bq.id,Dq.id],p:[LA+2.9,3.6,LC+3.3],t:[LA*.55,1.0,LC*.4]}:{hide:[Dq.id],p:[LA*.5,3.1,LB+3.3],t:[LA*.5,1.05,.4]},
       {hide:[A.id,Cq&&Cq.id,'title'].filter(Boolean),p:[-.5,3.2,-.6],t:[LA*.75,.8,LB*.7]}].filter(Boolean); })():null;
   const shot=H=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(v3.capture(W,H),0,0); return c; };
   const viewShot=vw=>{ const keep=v3.getView(); try{ v3.cutaway(vw.hide); v3.setView(vw.p,vw.t); return shot(Math.round(W*.6)); } finally{ v3.cutaway(null); v3.setView(keep.p,keep.t); } };
