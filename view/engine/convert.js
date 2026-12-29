@@ -93,7 +93,8 @@ KD.fromForm=function(S){
   if(A.ledge&&left&&left.ownsCorner) left.ledgeShift=A.ledge;
   // A벽이 코너장을 가지면 꺾인 벽 하부는 A벽 상판 깊이 다음부터 놓인다 (2026-12-17 삼오르네상스: B 하부 1850을 코너 600 빼고 적음 → 600~2450, 쿡탑이 후드 밑).
   // 예전 방식(꺾인 벽 첫 칸에 '코너장 600'이나 빈칸을 적음)은 그 칸이 자리를 차지하므로 그대로 0부터
-  if(right&&!right.ownsCorner&&isCorner(aEnd.R)&&aGap>=-1&&aGap<=right.ledge+60){ const l=baseOf(right), t0=l[0]&&(KD.BASE_TYPES[l[0].t]||{}).type, s=sumW(l);
+  const aGapR=aGap-(A.startU||0); /* 왼쪽 벽이 코너를 가져 A가 띄어 시작하면 그만큼 뺌 (2026-12-29) */
+  if(right&&!right.ownsCorner&&isCorner(aEnd.R)&&aGapR>=-1&&aGapR<=right.ledge+60){ const l=baseOf(right), t0=l[0]&&(KD.BASE_TYPES[l[0].t]||{}).type, s=sumW(l);
     if(l.length&&t0!=='corner'&&t0!=='gap'){
       if(A.ctrD+s<=right.len+30){ right.startU=A.ctrD; right.cornerStart=A.ctrD; }
       else W.push(`${right.id}벽 하부 ${s}이 코너의 A벽 하부장(깊이 ${A.ctrD})과 겹쳐요. 코너 ${A.ctrD}을 빼고 적었는지 확인하세요.`); } }

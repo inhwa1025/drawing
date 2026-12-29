@@ -352,7 +352,8 @@ KD.fromForm=function(S){
   if(A.ledge&&left&&left.ownsCorner) left.ledgeShift=A.ledge;
   // A벽이 코너장을 가지면 꺾인 벽 하부는 A벽 상판 깊이 다음부터 놓인다 (2026-12-17 삼오르네상스: B 하부 1850을 코너 600 빼고 적음 → 600~2450, 쿡탑이 후드 밑).
   // 예전 방식(꺾인 벽 첫 칸에 '코너장 600'이나 빈칸을 적음)은 그 칸이 자리를 차지하므로 그대로 0부터
-  if(right&&!right.ownsCorner&&isCorner(aEnd.R)&&aGap>=-1&&aGap<=right.ledge+60){ const l=baseOf(right), t0=l[0]&&(KD.BASE_TYPES[l[0].t]||{}).type, s=sumW(l);
+  const aGapR=aGap-(A.startU||0); /* 왼쪽 벽이 코너를 가져 A가 띄어 시작하면 그만큼 뺌 (2026-12-29) */
+  if(right&&!right.ownsCorner&&isCorner(aEnd.R)&&aGapR>=-1&&aGapR<=right.ledge+60){ const l=baseOf(right), t0=l[0]&&(KD.BASE_TYPES[l[0].t]||{}).type, s=sumW(l);
     if(l.length&&t0!=='corner'&&t0!=='gap'){
       if(A.ctrD+s<=right.len+30){ right.startU=A.ctrD; right.cornerStart=A.ctrD; }
       else W.push(`${right.id}벽 하부 ${s}이 코너의 A벽 하부장(깊이 ${A.ctrD})과 겹쳐요. 코너 ${A.ctrD}을 빼고 적었는지 확인하세요.`); } }
@@ -1277,10 +1278,12 @@ function memoHints(text){
 const memoHintHTML=t=>memoHints(t).map(h=>`<div class="mh"><span>${esc(h.msg)}</span>${h.btn.length?`<div class="acts2">${h.btn.map(b=>`<button class="btn" type="button" data-${b.a}="${esc(b.v)}">${esc(b.lab)}</button>`).join('')}</div>`:''}</div>`).join('');
 
 /* A벽이 코너장을 가지면 꺾인(오른쪽) 벽 하부는 A벽 상판 깊이 다음부터. 첫 칸에 코너장 · 빈칸을 적었으면 0부터 (convert.js cornerStart와 같은 규칙, 2026-12-17) */
+/* 왼쪽 벽 끝 장이 코너장이고 A 첫 장이 코너장이 아니면 A 하부는 왼쪽 벽 깊이 다음부터 (2026-12-29) */
+function leftOff(){ const A=S.walls[0], lw=S.walls.find((x,j)=>j>0&&/왼쪽/.test(x.pos||'')), lb=lw?lw.base.filter(q=>parseInt(q.w)>0):[], ab=A.base.filter(q=>parseInt(q.w)>0); return lb.length&&lb[lb.length-1].t==='코너장'&&ab.length&&ab[0].t!=='코너장'?(parseInt(lw.ctrD)||parseInt(S.std.ctrD)||600):0; }
 function cornerOff(wi){ const w=S.walls[wi], A=S.walls[0]; if(wi===0||!/오른쪽|왼쪽/.test(w.pos||'')) return 0;
   if(/왼쪽/.test(w.pos)){ /* 왼쪽 벽: A벽 첫 장이 코너장이면 A벽 깊이만큼 비는 게 정상 (2026-12-28 ㅁ자) */ const ab=A.base.filter(q=>parseInt(q.w)>0&&!/^(EP|휠라)/.test(q.t||'')), b=w.base.filter(q=>parseInt(q.w)>0);
     if(!ab.length||!b.length||ab[0].t!=='코너장'||/^(코너장|오픈 · 빈칸)$/.test(b[b.length-1].t||'')) return 0; return parseInt(A.ctrD)||parseInt(S.std.ctrD)||600; }
-  const ab=A.base.filter(q=>parseInt(q.w)>0&&!/^(EP|휠라)/.test(q.t||'')), b=w.base.filter(q=>parseInt(q.w)>0), L=parseInt(w.len)||0, g=(parseInt(A.len)||0)-sumOf(A.base); /* 코너장 뒤 EP는 건너뜀 */
+  const ab=A.base.filter(q=>parseInt(q.w)>0&&!/^(EP|휠라)/.test(q.t||'')), b=w.base.filter(q=>parseInt(q.w)>0), L=parseInt(w.len)||0, g=(parseInt(A.len)||0)-sumOf(A.base)-leftOff(); /* 코너장 뒤 EP는 건너뜀 */
   if(!ab.length||!b.length||ab[ab.length-1].t!=='코너장'||/^(코너장|오픈 · 빈칸)$/.test(b[0].t||'')||g<-1||g>(parseInt(w.ledge)||0)+60) return 0;
   const off=(parseInt(A.ctrD)||parseInt(S.std.ctrD)||600)+(parseInt(A.ledge)||0); return off+sumOf(w.base)<=L+30?off:0; }
 /* ㅁ자: 이 벽 먼 끝에 이어진 벽(D)이 코너장을 가지면 그 깊이만큼 비는 게 정상 */
