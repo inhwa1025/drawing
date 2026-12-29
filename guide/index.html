@@ -72,7 +72,7 @@ th{background:var(--soft)}
   </div>
   <div class="arrow">▼</div>
   <figure><img src="3d.png" alt="실사 3D: 백색 주방, 나무 바닥" loading="lazy"><figcaption><b>3D</b> — 고객에게 보여주는 실제 느낌 화면이에요. 손가락으로 돌려 볼 수 있고 색도 바꿔 볼 수 있어요.</figcaption></figure>
-  <figure><img src="o3d.png" alt="3D 오더: 문마다 가로 × 세로 숫자" loading="lazy"><figcaption><b>3D 오더</b> — 만드는 사람용이에요. 문 · 서랍마다 <b>실제 문짝 크기(가로 × 세로)</b>가 적혀 있어요. 장 폭이 아니라 공제한 문짝 크기예요.</figcaption></figure>
+  <figure><img src="o3d.png" alt="3D 오더: 장마다 폭, 몸통 길이, 벽 길이, 높이" loading="lazy"><figcaption><b>3D 오더</b> — 만드는 사람용이에요. 장마다 <b>양식에 적은 장 폭</b>(300 · 600 · 1030…)이 크게 적혀 있고, 벽마다 검은 글씨 <b>하부 몸통 · 상부 몸통</b>, 파란 글씨 <b>벽 길이</b>, 왼쪽에 몸통 높이 4개가 나와요. 문짝 크기는 다음 장 문짝 오더에 있어요.</figcaption></figure>
   <figure><img src="order.png" alt="문짝 오더: 번호별 문 크기와 제작 합계" loading="lazy"><figcaption><b>문짝 오더</b> — 번호(A-1, B-3…)별 문 크기와 같은 크기끼리 묶은 제작 합계예요. 이대로 문짝을 주문하면 돼요.</figcaption></figure>
   <div class="key">위 예시에서 <b>양식에 적은 건 장 폭(칸)</b>뿐이에요. 문짝 크기는 프로그램이 계산해요. 예: 800 문 2짝 → 문짝 <b>396 × 795</b> 2장.</div>
 </section>
@@ -129,6 +129,7 @@ th{background:var(--soft)}
     <li>A벽 하부는 코너장 앞에서 끝나요. 위 예시에서 A벽 하부 합계가 1220인 이유예요(1920 − B벽 상판 깊이 700).</li>
     <li>코너장 앞 600은 A벽 상판 밑에 가려지고, <b>보이는 문만 문짝 오더에 나와요</b>(예: 426 × 610).</li>
   </ul>
+  <div class="yes"><b>왼쪽 벽 코너</b>도 같아요. 코너장을 <b>왼쪽 벽 목록 끝(A벽 쪽)</b>에 적으면 A벽 하부는 왼쪽 벽 상판 깊이(600) 다음부터 적어요. 예: 왼쪽 벽 끝 코너장 1000 → A벽 하부 430 / 800 / 600 / 300 / 1050 코너장 = 3180 (600 + 3180 + 오른쪽 벽 보조대 100 = 벽 3880).</div>
   <div class="yes">예전처럼 <b>A벽 하부 끝에 코너장</b>을 적는 방식도 프로그램이 알아봐요. 이때 B벽 하부는 A벽 상판 깊이(보통 600) <b>다음 장부터</b> 적으면 돼요. 편한 쪽으로 적되, 한 현장 안에서는 한 가지 방식으로 적어 주세요.</div>
   <h3>상부장: B벽은 A벽 상부장 깊이(300) 다음부터</h3>
   <figure>
@@ -156,20 +157,22 @@ th{background:var(--soft)}
 <section id="len">
   <h2><span class="n">2+</span>벽 길이와 몸통 길이는 달라요</h2>
   <p><b>벽 길이</b> = 벽 끝에서 끝까지 줄자로 잰 길이. <b>몸통 길이</b> = 그 벽에 들어가는 장 폭을 다 더한 값. 둘이 달라도 괜찮아요. 양식은 둘을 따로 받고, 맞는지 자동으로 확인해 줘요.</p>
-  <svg viewBox="0 0 1200 520" role="img" aria-label="벽 길이 3880, 하부 몸통 3780 + 보조대 100, 왼쪽 벽 1000 중 장 400" style="width:100%;height:auto;background:#fff;border:1px solid #d5dadb;border-radius:10px">
+  <svg viewBox="0 0 1200 560" role="img" aria-label="A 벽 길이 3880 = 왼쪽 벽 깊이 600 + A 하부 몸통 3180 + 오른쪽 벽 보조대 100, 왼쪽 벽 2900 중 하부 몸통은 코너장 1000" style="width:100%;height:auto;background:#fff;border:1px solid #d5dadb;border-radius:10px">
     <rect x="80" y="70" width="1040" height="26" fill="#c9cfd1"/><text x="600" y="50" text-anchor="middle" font-size="30" font-weight="800" fill="#1d4ed8">A 벽 길이 3880</text>
-    <rect x="80" y="96" width="1010" height="150" fill="#f3f3f1" stroke="#333" stroke-width="4"/><text x="560" y="185" text-anchor="middle" font-size="32" font-weight="800">A 하부 몸통 3780</text>
+    <rect x="80" y="96" width="160" height="150" fill="#fff4e5" stroke="#333" stroke-width="4"/><text x="160" y="160" text-anchor="middle" font-size="22" font-weight="700">왼쪽 벽</text><text x="160" y="190" text-anchor="middle" font-size="22" font-weight="700">깊이 600</text>
+    <rect x="240" y="96" width="850" height="150" fill="#f3f3f1" stroke="#333" stroke-width="4"/><text x="665" y="185" text-anchor="middle" font-size="32" font-weight="800">A 하부 몸통 3180</text>
     <rect x="1090" y="96" width="30" height="330" fill="#f4d9a8" stroke="#c08a2b" stroke-width="3"/><text x="1080" y="470" text-anchor="end" font-size="24" font-weight="700" fill="#8a5a00">B벽 보조대 100 (몸통에 안 넣음)</text>
-    <rect x="54" y="96" width="26" height="380" fill="#c9cfd1"/>
-    <rect x="80" y="246" width="160" height="110" fill="#f3f3f1" stroke="#333" stroke-width="4"/><text x="160" y="312" text-anchor="middle" font-size="28" font-weight="800">장 400</text>
-    <text x="30" y="300" font-size="26" font-weight="800" fill="#1d4ed8" transform="rotate(-90 30 300)" text-anchor="middle">왼쪽 벽 1000</text>
-    <text x="300" y="320" font-size="24" fill="#333">← 1000 = A벽 장 깊이 600 + 장 400</text>
+    <rect x="54" y="96" width="26" height="440" fill="#c9cfd1"/>
+    <rect x="80" y="246" width="160" height="110" fill="#fff4e5" stroke="#333" stroke-width="4"/><text x="160" y="300" text-anchor="middle" font-size="24" font-weight="800">코너장</text><text x="160" y="330" text-anchor="middle" font-size="24" font-weight="800">1000</text>
+    <rect x="80" y="356" width="160" height="180" fill="#e3ecef" stroke="#333" stroke-width="4" stroke-dasharray="12 8"/><text x="160" y="440" text-anchor="middle" font-size="22" font-weight="700" fill="#5a676c">키큰장</text><text x="160" y="468" text-anchor="middle" font-size="20" font-weight="700" fill="#5a676c">냉장고·로봇</text>
+    <text x="30" y="320" font-size="26" font-weight="800" fill="#1d4ed8" transform="rotate(-90 30 320)" text-anchor="middle">왼쪽 벽 2900</text>
+    <text x="270" y="310" font-size="24" fill="#333">← 왼쪽 벽 하부 몸통 = 코너장 1000만 (키큰장은 안 넣음)</text>
   </svg>
   <ul>
-    <li><b>보조대는 장 길이에 안 넣어요.</b> 오른쪽 벽에 보조대 100이 있으면 A벽 하부 몸통은 3880 − 100 = <b>3780</b>. 상부장은 보조대가 없으니 그대로 <b>3880</b>.</li>
-    <li>꺾인 벽은 코너 자리(A벽 장 깊이)가 빠져서 벽 길이보다 짧게 나와요. 예: 왼쪽 벽 1000 = 코너 600 + 장 400.</li>
-    <li><b>코너장이 있는 벽이 코너 끝까지 길어요.</b> 다른 벽 장은 그 벽 장 깊이 다음부터 재요.</li>
-    <li>3D 오더에는 벽마다 검은 글씨 "하부 몸통 · 상부 몸통"과 상부장 · 하부장 사이 파란 글씨 "벽 길이"가 따로 나와요.</li>
+    <li><b>보조대는 장 길이에 안 넣어요.</b> 오른쪽 벽에 보조대 100이 있으면 그 100은 A벽 하부 몸통에서 빠져요. 상부장은 보조대가 없으니 벽 끝까지예요(상부 몸통 3880).</li>
+    <li><b>코너장이 있는 벽이 코너 끝까지 길어요.</b> 다른 벽 장은 그 벽 장 깊이 다음부터 재요. 위 그림은 코너장이 왼쪽 벽에 있어서 A벽 하부는 600 다음부터 3180이에요.</li>
+    <li><b>하부 몸통은 하부장만 더해요.</b> 냉장고장 · 로봇청소기장 같은 키큰장과 그 옆 EP는 빼요. 왼쪽 벽 2900 = EP 20 + 로봇장 600 + EP 20 + 냉장고장 1240 + EP 20 + 코너장 1000 → 하부 몸통 1000.</li>
+    <li>3D 오더에는 벽마다 검은 글씨 "하부 몸통 · 상부 몸통"과 파란 글씨 "벽 길이"가 따로 나와요.</li>
   </ul>
 </section>
 
@@ -199,6 +202,7 @@ th{background:var(--soft)}
   <ol>
     <li><b>하부 목록에만 한 번</b> 적어요(예: 20 EP / 600 가전장 / 20 EP).</li>
     <li><b>로봇청소기장</b>도 키큰장이에요. 아래는 로봇이 들어가게 비고, 위는 문이에요. 양쪽 EP 20은 따로 적어요(20 EP / 600 로봇청소기장 / 20 EP).</li>
+    <li>3D 오더 <b>하부 몸통 길이에는 키큰장을 넣지 않아요</b>(하부장만 더함). 키큰장 폭은 장 앞면 숫자로 따로 보여요.</li>
     <li><b>상부 목록에는 적지 않아요.</b> 상부 목록은 키큰장 앞에서 끝나요. 키큰장 위 칸도 키큰장으로 같이 만들어요.</li>
     <li>양식 상부 칸 위에 "▮ 키큰장 자리 …" 안내가 나오면 그 길이만큼은 상부 목록에서 빼면 돼요.</li>
   </ol>

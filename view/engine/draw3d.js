@@ -271,18 +271,20 @@ KD.view3d=function(host){
           const fv=(p.fridge?p.v0+p.fridge.d:vf)+5, w=Math.round(p.w), bl=p.type==='corner'&&p.blind&&p.w-p.blind>=150?p.blind:0; /* 코너장: 다른 벽 장에 가린 쪽을 빼고 보이는 문 가운데에 */
           let a0=p.u0+(bl&&p.blindSide==='L'?bl:0), a1=p.u1-(bl&&p.blindSide!=='L'?bl:0);
           if(r.kind==='main') for(const [x0,x1] of tallBlk){ const m=(a0+a1)/2; if(m>x0&&m<x1){ if(x1<a1-150) a0=x1; else if(x0>a0+150) a1=x0; } } /* 옆 벽 키큰장이 앞을 가리면 보이는 쪽으로 (2026-12-28 ㅁ자 C벽 로봇청소기장) */
+          /* 같은 벽 키큰장 바로 옆 상부장: 키큰장 옆판이 비스듬히 가려서 숫자를 반대쪽으로 (2026-12-29 외간 460) */
+          if(L==='upper'&&a1-a0>=300){ if(r.placed.some(q=>q.layer==='tall'&&Math.abs(q.u0-p.u1)<=25)) a1-=Math.min(160,(a1-a0)*.3); if(r.placed.some(q=>q.layer==='tall'&&Math.abs(q.u1-p.u0)<=25)) a0+=Math.min(160,(a1-a0)*.3); }
           const u=(a0+a1)/2;
           if(p.type==='ep'||p.type==='filler'){ const z=L==='upper'?(S.upZ0+S.upZ1)/2:L==='tall'?1300:(S.toe+S.baseZ1)/2;
             FT(`${p.type==='ep'?'EP':'휠라'} ${w}`,u,fv,z,62,{rot:Math.PI/2,c:'#111',w:800}); continue; }
           const [z0,z1]=L==='upper'?[S.upZ0,S.upZ1]:L==='tall'?[S.toe,Math.min(S.upZ1,2100)]:[S.toe,S.baseZ1];
-          const zm=L==='tall'?1300:(z0+z1)/2, t=String(w), h=Math.max(60,Math.min(170,(a1-a0-60)/nw(t),(z1-z0)/2.4));
+          const zm=L==='tall'?(p.type==='appliance'?Math.min(S.upZ1,2100)-260:1300):(z0+z1)/2, t=String(w), h=Math.max(60,Math.min(170,(a1-a0-60)/nw(t),(z1-z0)/2.4));
           FT(t,u,fv,zm,h,{c:'#111',w:800});
           const name=p.fridge?'냉장고 자리':L==='tall'?String(p.label||'').replace(/ \(.*\)/,''):'';
           if(name) FT(name,u,fv,zm-h*.9,Math.min(64,p.w/6),{c:'#2f3d42',w:700}); }
         const blk=r0?(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))(KD.rectW(r0,(r0.range||[0])[0]-50,(r0.range||[0,r0.len])[1]+50,-150,f0+420)):null;
         /* 기준 벽(A) 하부 길이는 코너 끝까지 재므로, 꺾인 벽 하부장이 앞을 가리는 구간은 피해서 글자를 둔다 (삼오 2026-12-17) */
         const frontOf=q=>{ let f=0; for(const p of q.placed){ if(p.type==='gap'||(p.layer||'base')==='upper') continue; f=Math.max(f,p.fridge?p.v0+p.fridge.d:p.v0+p.d+S.door); } return f; };
-        const blkLo=r.kind==='main'?job.runs.filter(q=>q!==r&&q.placed.some(p=>p.layer!=='upper'&&p.type!=='gap')).map(q=>(x=>({x:x.x,y:x.y,w:x.w,h:x.h}))(KD.rectW(q,(q.range||[0])[0]-50,(q.range||[0,q.len])[1]+50,-150,frontOf(q)+50))):blk;
+        const blkLo=r.kind==='main'?job.runs.filter(q=>q!==r&&q.placed.some(p=>p.layer!=='upper'&&p.type!=='gap')).map(q=>(x=>({x:x.x,y:x.y,w:x.w,h:x.h}))(KD.rectW(q,(q.range||[0])[0]-50,(q.range||[0,q.len])[1]+50,-150,frontOf(q)+420))):blk; /* 꺾인 벽 바닥 글자와도 안 겹치게 넉넉히 (2026-12-29 외간 1220 · 2380 겹침) */
         { /* 벽마다 하부 · 상부 총 길이 (2026-12-02 덕산: A 보조대 때문에 B 하부 1810 · 상부 1910처럼 다를 수 있음) */
           const lo=r.placed.filter(p=>p.layer==='base'&&p.type!=='gap'), hi=r.placed.filter(p=>p.layer==='upper');
           // A벽(기준 벽)은 코너 쪽 끝까지 잰 길이로 (덕산 업자 2026-12-02: A 하부 · 상부 둘 다 2970. 꺾인 벽은 자기 장 길이 1810 · 1910)
